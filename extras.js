@@ -82,11 +82,13 @@ const ITEMS=[["k7", "bolt", "#ffd23f", "Built", "Xeno firmware", 0, 18], ["k8", 
   <g class="tv-plane"><path d="M8 0 L-5 -5 L-2 0 L-5 5 Z" fill="#eaf6ff"/><animateMotion dur="7s" repeatCount="indefinite" rotate="auto" path="${route}"/></g>
   ${pin('bd',bx,by,'Bangladesh',1)}${pin('th',tx,ty,'Thailand',-1)}${pin('my',mx,my,'Malaysia',-1)}</g>
  </svg></figure>
- <div class="tv-cards tv-flags">${C.map(([k,n])=>`<article class="tv-card" data-k="${k}" aria-label="${n}" title="${n}"><span class="tv-flag">${FL[k]}</span></article>`).join('')}</div></div>`;
+ <div class="tv-cards">${C.map(([k,n,tag,code,tz],i)=>`<article class="tv-card" data-k="${k}" data-tz="${tz}"><span class="tv-flag">${FL[k]}</span><div class="tv-tx"><small>${String(i+1).padStart(2,'0')} · ${code}${i===0?' · home':''}</small><h3>${n}</h3><p><span class="tv-tag${i===0?' home':''}">${tag}</span><span class="tv-time" aria-label="Local time"></span></p></div></article>`).join('')}
+  <p class="tv-note">${C.length} countries · ${C.length} time zones</p></div></div>`;
  after.after(sec);
  const land=sec.querySelector('.tv-land');
  fetch('assets/travel-shapes.json?v=1').then(r=>r.ok?r.json():null).then(g=>{if(!g)return;land.innerHTML=`<path class="tv-ctx" d="${g.ctx}"/>`+Object.entries(g.hl).map(([k,d])=>`<path class="tv-cty" data-k="${k}" d="${d}"/>`).join('');land.querySelectorAll('[data-k]').forEach(bind)}).catch(()=>{});
-  const hl=k=>{sec.querySelectorAll('[data-k]').forEach(e=>e.classList.toggle('hl',e.dataset.k===k))};
+ const tick=()=>{const now=Date.now();sec.querySelectorAll('.tv-card').forEach(c=>{const d=new Date(now+(+c.dataset.tz)*3600e3);c.querySelector('.tv-time').textContent=d.toISOString().slice(11,16)+' local'})};tick();setInterval(tick,15000);
+ const hl=k=>{sec.querySelectorAll('[data-k]').forEach(e=>e.classList.toggle('hl',e.dataset.k===k))};
  const bind=e=>{e.addEventListener('pointerenter',()=>hl(e.dataset.k));e.addEventListener('pointerleave',()=>hl(null))};
  sec.querySelectorAll('[data-k]').forEach(bind);
 })();
@@ -191,13 +193,15 @@ const WEAPON={battlebot:/^roller(?!_mount)/i};
 const FB={rov:[/pincer|manipulator|viewport/i,/tether|aft_housing/i],sixrov:[/jaw|gripper|front_collar|manipulator/i,/rear_cap/i]};
 const CFG={drone2:{s:.8,alt:1},sprayer:{s:.85},sixrov:{s:.85,alt:1},rov:{s:.8,alt:1},rover:{s:.78,ground:1},redbot:{s:.7,ground:1},battlebot:{s:.6,ground:1,rx:-Math.PI/2},noodle:{s:.62,ground:1,keep:1},bookatm:{s:.75,ground:1}};
 const ACT={};
-function build(name){return new Promise(RES=>gl.load('assets/models/'+name+'.glb?v=2',g=>{const root=g.scene,cfg=CFG[name];prepParts(root);const sg=SPIN[name]?spinGroups(root,...SPIN[name]):[];
+function silverBlade(root){root.traverse(o=>{if(o.isMesh&&/^roller(?!_?mount)/i.test(o.name)){o.material=o.material.clone();o.material.color.set(0xd9dee5);o.material.metalness=1;o.material.roughness=.22;o.material.envMapIntensity=1.2}})}
+function build(name){return new Promise(RES=>gl.load('assets/models/'+name+'.glb?v=5',g=>{const root=g.scene,cfg=CFG[name];prepParts(root);const sg=SPIN[name]?spinGroups(root,...SPIN[name]):[];
  const wg=WEAPON[name]?spinGroups(root,WEAPON[name],null,true,true):[];
  let front=null;if(FB[name]){const bf=new THREE.Box3(),bk=new THREE.Box3();root.traverse(o=>{if(!o.isMesh)return;if(FB[name][0].test(o.name))bf.expandByObject(o);else if(FB[name][1].test(o.name))bk.expandByObject(o)});if(!bf.isEmpty()&&!bk.isEmpty())front=bf.getCenter(new V3()).sub(bk.getCenter(new V3()))}
  let hood=null;root.traverse(o=>{if(/faceted_hood/i.test(o.name))hood=o});
  if(name==='noodle')root.traverse(o=>{if(!o.isMesh)return;const m=o.material,n=m.name;m.envMapIntensity=.6;
   if(n==='fur'){m.color.set(0xd48a1c);m.roughness=.6;m.metalness=0}else if(n==='spot'){m.color.set(0x6b2f14);m.roughness=.55;m.metalness=0}
   else if(n==='screen'){m.color.set(0x050506);m.roughness=.9;m.metalness=0;m.envMapIntensity=0}else if(/^eye/.test(n)){m.color.set(0xffffff);m.emissive.set(0xeaf4ff);m.emissiveIntensity=1.4;m.toneMapped=false}});
+ if(name==='battlebot')silverBlade(root);
  if(cfg.rx){root.rotation.x=cfg.rx;root.updateMatrixWorld(true)}
  const bb=new THREE.Box3().setFromObject(root),c=bb.getCenter(new V3()),sz=bb.getSize(new V3());root.position.sub(c);if(cfg.ground)root.position.y+=sz.y/2;
  const fwdX=front?Math.abs(front.x)>=Math.abs(front.z):sz.x>=sz.z;const flip=front?(fwdX?front.x<0:front.z>0):!!cfg.flip;const base=new THREE.Group();base.add(root);if(!cfg.keep){if(!fwdX)base.rotation.y=-Math.PI/2;if(flip)base.rotation.y+=Math.PI}
@@ -269,12 +273,20 @@ M.rover=function*(a){const dir=Math.random()<.5?1:-1,w=W();a.w.visible=true;a.fa
  const b={x:-dir*(w+2),v:0,dir};for(let t=0;t<26;t+=DT){drive(a,b,dir*(w+2.5),{vmax:1.1,amax:.8,terrain});if(dir*b.x>w+2)break;yield}
  rocks.forEach(k=>S.remove(k.r))}
 // RedBot: delivery robot - drives in, brakes, opens its hood and pops out a parcel, drives off
-M.redbot=function*(a){const dir=Math.random()<.5?1:-1,w=W();a.w.visible=true;a.face(dir);const b={x:-dir*(w+2),v:0,dir};const stop=dir*w*(Math.random()*.3-.1);
- for(let t=0;t<12;t+=DT){if(drive(a,b,stop,{vmax:2.2,amax:1.6}))break;yield}
- for(let t=0;t<.9;t+=DT){a.hoodOpen(t/.9);drive(a,b,stop);yield}
- const top=new V3(0,a.hgt*1.05,0).add(a.w.position);spawnBox(.42,.32,.32,0xc8a26a,top,new V3(dir*1.4,4.2,0),-dir*5);
- for(let t=0;t<1.4;t+=DT){drive(a,b,stop);yield}for(let t=0;t<.8;t+=DT){a.hoodOpen(1-t/.8);drive(a,b,stop);yield}a.hoodOpen(0);
- for(let t=0;t<10;t+=DT){drive(a,b,dir*(w+2.5),{vmax:2.4,amax:1.6});if(dir*b.x>w+2)break;yield}}
+M.redbot=function*(a){const dir=Math.random()<.5?1:-1,w=W();a.w.visible=true;a.yaw.rotation.y=0;a.w.rotation.set(0,0,0);a.w.updateMatrixWorld(true);
+ const gauge=new THREE.Box3().setFromObject(a.root).getSize(new V3()).z*.82;a.yaw.rotation.y=dir>0?-.2:Math.PI+.2;
+ const L=2*w+8,trk=new THREE.Group(),rm=new THREE.MeshStandardMaterial({color:0xb8c0ca,metalness:.9,roughness:.3,transparent:true,opacity:0}),sm=new THREE.MeshStandardMaterial({color:0x5a3d28,roughness:.8,transparent:true,opacity:0});
+ [-1,1].forEach(k=>{const r=new THREE.Mesh(new THREE.BoxGeometry(L,.035,.04),rm);r.position.set(0,.0175,k*gauge/2);trk.add(r)});
+ const sg=new THREE.BoxGeometry(.09,.02,gauge*1.35);for(let x=-L/2;x<L/2;x+=.42){const q=new THREE.Mesh(sg,sm);q.position.set(x,.01,0);trk.add(q)}
+ trk.position.set(0,GROUND(),.6);trk.rotation.y=dir>0?-.2:.2;S.add(trk);
+ const fade=k=>{rm.opacity=k;sm.opacity=k*.9;trk.position.y=GROUND()};
+ for(let t=0;t<.6;t+=DT){fade(t/.6);yield}fade(1);
+ const b={x:-dir*(w+2),v:0,dir},stop=dir*w*(Math.random()*.3-.1);const clack=()=>{a.w.position.y+=Math.max(0,Math.cos(b.x/.42*Math.PI*2))**12*.012};
+ for(let t=0;t<12;t+=DT){const done=drive(a,b,stop,{vmax:2.6,amax:1.4,dustOn:false});clack();
+  if(Math.abs(b.v)>.3&&dir*(stop-b.x)<1.6&&Math.random()<.5)sparks.emit(new V3(b.x-dir*a.len*.3,GROUND()+.04,.6+(Math.random()<.5?-1:1)*gauge/2),new V3(-b.v*.6,.8+Math.random(),0),1.2,.35);if(done)break;yield}
+ for(let t=0;t<1.3;t+=DT){drive(a,b,stop,{dustOn:false});yield}
+ for(let t=0;t<10;t+=DT){drive(a,b,dir*(w+2.5),{vmax:2.8,amax:1.2,dustOn:false});clack();if(dir*b.x>w+2)break;yield}
+ for(let t=0;t<.6;t+=DT){fade(1-t/.6);yield}S.remove(trk);trk.traverse(o=>o.geometry&&o.geometry.dispose());rm.dispose();sm.dispose()}
 // Battle bot: charges a crate, spins up its roller weapon, smashes it and recoils
 M.battlebot=function*(a){const dir=Math.random()<.5?1:-1,w=W();a.w.visible=true;a.face(dir);const cx=dir*w*(Math.random()*.3);
  const crate=spawnBox(.55,.55,.55,0x7a6a55,new V3(cx,GROUND()+.28,.6),new V3(),0);crate.life=99;
@@ -294,8 +306,9 @@ M.bookatm=function*(a){const side=Math.random()<.5?1:-1,w=W(),x=side*(w-a.len*.6
 // Noodle's screen: Xeno firmware faces (modern style)
 function noodleFace(a){let scr=null;a.root.traverse(o=>{if(!o.isMesh)return;if(o.material.name==='screen')scr=o;if(/^eye/.test(o.material.name))o.visible=false});
  const c=document.createElement('canvas');c.width=256;c.height=192;const g=c.getContext('2d');const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
- const bb=scr.geometry.boundingBox,sz=bb.getSize(new V3());const pl=new THREE.Mesh(new THREE.PlaneGeometry(sz.x-.02,sz.y-.02),new THREE.MeshBasicMaterial({map:tex,toneMapped:false}));
- pl.position.set(scr.position.x,scr.position.y,.36);scr.visible=false;scr.parent.add(pl);
+ scr.geometry.computeBoundingBox();scr.updateMatrix();const bb=scr.geometry.boundingBox.clone().applyMatrix4(scr.matrix),sz=bb.getSize(new V3()),ctr=bb.getCenter(new V3());const ph=sz.y*.94,pw=Math.min(sz.x*.96,ph*4/3);
+ const pl=new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),new THREE.MeshBasicMaterial({map:tex,toneMapped:false}));
+ pl.position.set(ctr.x,ctr.y,bb.max.z+.008);scr.parent.add(pl);
  let ex='neutral',bl=1,lx=0;const rr=(x,y,w,h,r)=>{r=Math.min(r,w/2,h/2);g.beginPath();g.roundRect(x-w/2,y-h/2,w,h,r);g.fill()};
  const arc=(x,y)=>{g.lineWidth=13;g.lineCap='round';g.beginPath();g.arc(x,y+22,34,Math.PI*1.13,Math.PI*1.87);g.stroke()};
  const cut=(x,y,side,sad)=>{const hi=y-30,lo=y+2,inner=sad?hi:lo,outer=sad?lo:hi;const yl=side<0?outer:inner,yr=side<0?inner:outer;
@@ -369,8 +382,8 @@ const INFO={
  drone2:{k:'Aerial · Quadcopter',t:'Camera Drone',p:'A quadcopter I modelled in CAD: four arms with counter-rotating propeller pairs, motor hubs and landing pads.',tg:['CAD design','Quadcopter','CW + CCW props'],d:'Flies in, lands on the page, then takes off again.'},
  sixrov:{k:'Underwater · ROV',t:'Six-Thruster ROV',p:'A compact underwater vehicle with six shrouded thrusters, a pressure tube for the electronics and a gripper jaw on a manipulator arm.',tg:['6 thrusters','Gripper jaw','Pressure tube'],d:'Dives, grabs a sample with its jaw and surfaces.'},
  rov:{k:'Underwater · ROV',t:'Inspection ROV',p:'A tethered ROV with eight ducted thrusters, a pressure hull with a viewport, skids and a manipulator with pincers.',tg:['8 thrusters','Tethered','Manipulator'],d:'Runs an inspection pass, stopping to check two spots.'},
- rover:{k:'UIU Mars Rover',t:'Telos 2.0',p:'The UIU Mars Rover. I was a mechanical designer on the team, working on fabrication and R&D.',tg:['Six wheels','Suspension','Robotic arm'],d:'Crawls over rocks while its suspension tilts the body.'},
- redbot:{k:'Ground robot',t:'RedBot',p:'A four-wheel ground robot with spoked rubber tires, a geared drive and a faceted hood.',tg:['4 wheels','Geared drive','CAD design'],d:'Delivers a parcel: drives in, opens its hood and pops it out.'},
+ rover:{k:'UIU Mars Rover',t:'Mars Rover',p:'The UIU Mars Rover. I was a mechanical designer on the team, working on fabrication and R&D.',tg:['Six wheels','Suspension','Robotic arm'],d:'Crawls over rocks while its suspension tilts the body.'},
+ redbot:{k:'Railway robot',t:'RedBot',p:'A railway robot on four spoked wheels, with red side frames, a geared drive, a clear electronics bay and a faceted hood.',tg:['Railway','4 wheels','Geared drive'],d:'Rolls in along its track, brakes at a stop, then rolls on.'},
  battlebot:{k:'Combat robot',t:'Battle Bot',p:'A compact combat robot with a front roller weapon, 12 V DC gearmotors, a battery bay and a locking hood.',tg:['Roller weapon','12 V gearmotors','CAD design'],d:'Spins up its roller and rams a crate.'},
  noodle:{k:'Xenopeats · Desk robot',t:'Noodle',p:'A small furry desk robot with a screen for a face. It runs my own Xeno firmware on ESP32-C3 / S3, with an Android app over Bluetooth and Wi-Fi.',tg:['Xeno firmware','ESP32-C3 / S3','BLE + Wi-Fi'],d:'Shows its real screen faces: neutral, wow, happy, sad, angry and wink.',go:['xenopeats.com ↗','https://www.xenopeats.com/']}};
 let PAUSE=null,swallow=false;const card=document.createElement('div');card.className='botcard';card.setAttribute('role','dialog');card.setAttribute('aria-live','polite');document.body.appendChild(card);
@@ -407,8 +420,8 @@ function adapt(raw){if(!(raw>0&&raw<.1))return;FT+=(raw-FT)*.05;RI=Math.min(RI*1
  R.render(S,C)})(0);
 
 /* ---------- 3D Works: rendered thumbnails + an interactive viewer in the project dialog ---------- */
-function styleModel(name,root){
- if(name==='battlebot'){root.rotation.x=-Math.PI/2;root.updateMatrixWorld(true)}
+function styleModel(name,root){if(name==='noodle-stand')root.traverse(o=>{if(!o.isMesh)return;o.material.envMapIntensity=.5;if(/^eye/.test(o.material.name)){o.material.emissiveIntensity=1.6;o.material.toneMapped=false}});
+ if(name==='battlebot'){silverBlade(root);root.rotation.set(-Math.PI/2,0,Math.PI);root.updateMatrixWorld(true)}
  if(name==='noodle')root.traverse(o=>{if(!o.isMesh)return;const m=o.material,n=m.name;m.envMapIntensity=.6;
   if(n==='fur'){m.color.set(0xd48a1c);m.roughness=.6;m.metalness=0}else if(n==='spot'){m.color.set(0x6b2f14);m.roughness=.55;m.metalness=0}
   else if(n==='screen'){m.color.set(0x050506);m.roughness=.9;m.metalness=0;m.envMapIntensity=0}else if(/^eye/.test(n)){m.color.set(0xffffff);m.emissive.set(0xeaf4ff);m.emissiveIntensity=1.4;m.toneMapped=false}})}
@@ -419,7 +432,7 @@ function studio(canvas){const r=new THREE.WebGLRenderer({canvas,antialias:true,a
 function frameModel(cam,root,az=.8,el=.3){const b=new THREE.Box3().setFromObject(root),c=b.getCenter(new V3());const holder=new THREE.Group();root.position.sub(c);holder.add(root);
  const rad=b.getBoundingSphere(new THREE.Sphere()).radius,d=rad/Math.sin(cam.fov*Math.PI/360)*.8;
  cam.position.set(Math.sin(az)*Math.cos(el)*d,Math.sin(el)*d,Math.cos(az)*Math.cos(el)*d);cam.near=d/100;cam.far=d*10;cam.lookAt(0,0,0);cam.updateProjectionMatrix();return {holder,rad,d}}
-const loadGLB=name=>new Promise((res,rej)=>gl.load('assets/models/'+name+'.glb?v=2',g=>res(g.scene),undefined,rej));
+const loadGLB=name=>new Promise((res,rej)=>gl.load('assets/models/'+name+'.glb?v=5',g=>res(g.scene),undefined,rej));
 const disposeTree=o=>o.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.material)[].concat(m.material).forEach(x=>x.dispose())});
 
 (function viewer(){const host=document.getElementById('dialog-content'),dlg=document.getElementById('project-dialog');if(!host||!dlg)return;let cur=null;
@@ -432,8 +445,8 @@ const disposeTree=o=>o.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.mate
   me.ro=new ResizeObserver(size);me.ro.observe(box);
   const [{OrbitControls},root]=await Promise.all([import('three/addons/controls/OrbitControls.js'),loadGLB(name)]).catch(()=>[{},null]);
   if(cur!==me)return;if(!root||!OrbitControls){box.classList.add('no-gl');return}
-  styleModel(name,root);const f=frameModel(st.cam,root,name==='noodle'?.35:.8,.28);st.s.add(f.holder);me.holder=f.holder;size();
+  styleModel(name,root);const f=frameModel(st.cam,root,/^noodle/.test(name)?.35:.8,.28);st.s.add(f.holder);me.holder=f.holder;size();
   const ctl=me.ctl=new OrbitControls(st.cam,cv);ctl.enableDamping=true;ctl.enablePan=false;ctl.autoRotate=!matchMedia('(prefers-reduced-motion: reduce)').matches;ctl.autoRotateSpeed=1.6;ctl.minDistance=f.d*.45;ctl.maxDistance=f.d*1.8;
   ctl.addEventListener('start',()=>{ctl.autoRotate=false;box.classList.add('touched')});
   box.classList.remove('loading');box.classList.add('ready');
-  (function tick(){if(cur!==me)return;me.raf=requestAnimationFrame(tick);ctl.update();st.r.render(st.s,st.cam)})()}).observe(host,{childList:true})})();
+  (function tick(){if(cur!==me)return;me.raf=requestAnimationFrame(tick);if(ctl.autoRotate&&isFinite(ctl.maxAzimuthAngle)){const az=ctl.getAzimuthalAngle();if(az>ctl.maxAzimuthAngle-.02)ctl.autoRotateSpeed=Math.abs(ctl.autoRotateSpeed);else if(az<ctl.minAzimuthAngle+.02)ctl.autoRotateSpeed=-Math.abs(ctl.autoRotateSpeed)}ctl.update();st.r.render(st.s,st.cam)})()}).observe(host,{childList:true})})();
