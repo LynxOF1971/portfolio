@@ -11,17 +11,23 @@ const ITEMS=[["k7", "bolt", "#ffd23f", "Built", "Xeno firmware", 0, 18], ["k8", 
 (function bubbles(){const hero=document.querySelector('#introduction');if(!hero||hero.querySelector('.id-bubbles'))return;
  const box=document.createElement('div');box.className='id-bubbles';box.setAttribute('aria-hidden','true');
  box.innerHTML=ITEMS.map(([k,ic,hue,lab,name,live,d])=>`<div class="id-chip ${k}${lab.startsWith('Former')?' ex':''}" data-d="${d}" style="--hue:${hue}"><span class="ci"><em class="ico"><svg viewBox="0 0 24 24">${IC[ic]}</svg></em><span class="tx"><small${lab.startsWith('Former')?' data-m="Ex · Mech. designer"':''}>${lab}</small><b>${name}</b></span>${live?'<i class="live"></i>':''}</span></div>`).join('');hero.appendChild(box);
- const mq=matchMedia('(max-width:1279px)'),mqp=matchMedia('(max-width:760px)'),hv=hero.querySelector('.hero-visual'),place=()=>{const t=mq.matches&&hv?hv:hero;if(box.parentNode!==t)t.appendChild(box);box.classList.toggle('orbit-mode',mqp.matches&&!!hv);if(!mqp.matches)[...box.children].forEach(c=>{c.style.left=c.style.top='';c.style.zIndex='';c.querySelector('.ci').style.scale='';c.style.opacity=''})};place();mq.addEventListener('change',place);mqp.addEventListener('change',place);
+ const mq=matchMedia('(max-width:1279px)'),mqp=matchMedia('(max-width:760px)'),hv=hero.querySelector('.hero-visual'),place=()=>{const t=mq.matches&&hv?hv:hero;if(box.parentNode!==t)t.appendChild(box);box.classList.toggle('orbit-mode',mqp.matches&&!!hv);if(!mqp.matches)[...box.children].forEach(c=>{c.style.left=c.style.top='';c.style.transform='';c.style.zIndex='';c.classList.remove('open');c.querySelector('.ci').style.scale='';c.style.opacity=''})};place();mq.addEventListener('change',place);mqp.addEventListener('change',place);
  const show=()=>box.classList.add('on');if(document.documentElement.classList.contains('lit'))show();else{addEventListener('portfolio-lit',show,{once:true});setTimeout(show,12500)}
  // phones: bubbles orbit around the photo on two rings, passing behind it
  const RMO=matchMedia('(prefers-reduced-motion: reduce)').matches;
- (function orbit(now){requestAnimationFrame(orbit);if(!box.classList.contains('orbit-mode')||!hv)return;const W=hv.clientWidth,H=hv.clientHeight,t=RMO?1.2:now/1000,vw=document.documentElement.clientWidth,hvL=hv.getBoundingClientRect().left;
+ // Orbit on phones: GPU transforms only; layout is read on resize, never per frame.
+ let G=null;const geo=()=>{if(!hv)return;const r=hv.getBoundingClientRect();G={W:hv.clientWidth,H:hv.clientHeight,vw:document.documentElement.clientWidth,hvL:r.left,ow:new Map()}};
+ addEventListener('resize',()=>{G=null});setInterval(()=>{G=null},2000);
+ const openW=c=>{if(!G.ow.has(c)){const tx=c.querySelector('.tx');G.ow.set(c,(tx?tx.scrollWidth:90)+51)}return G.ow.get(c)};
+ (function orbit(now){requestAnimationFrame(orbit);if(!box.classList.contains('orbit-mode')||!hv)return;if(!G)geo();const {W,H,vw,hvL}=G,t=RMO?1.2:now/1000,on=box.classList.contains('on');
   [...box.children].forEach((c,i)=>{const ring=i%2,j=i>>1,dir=ring?-1:1,th=dir*t*.32+j*Math.PI/2+ring*.8,rx=W/2-16,ry=ring?16:20,cy=H*(ring?.76:.5),sn=Math.sin(th);
-   let x=W/2+rx*Math.cos(th);const y=cy+ry*sn,k=(sn+1)/2,open=sn>.72;c.classList.toggle('open',open);
-   if(open){const hw=c.offsetWidth/2;x=Math.max(hw+2,Math.min(x,vw-hvL-hw-6))}
-   c.style.left=x+'px';c.style.top=y+'px';c.style.zIndex=open?7:(sn>0?5:0);c.querySelector('.ci').style.scale=open?'1':(.7+.3*k).toFixed(3);c.style.opacity=box.classList.contains('on')?(open?1:.45+.5*k).toFixed(3):''});})(0);
+   let x=W/2+rx*Math.cos(th);const y=cy+ry*sn,k=(sn+1)/2,open=sn>.72;
+   if(open){const hw=openW(c)/2;x=Math.max(hw+2,Math.min(x,vw-hvL-hw-6))}
+   if(c.classList.contains('open')!==open)c.classList.toggle('open',open);
+   const z=String(open?7:(sn>0?5:0));if(c.style.zIndex!==z)c.style.zIndex=z;
+   c.style.transform=`translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;c.querySelector('.ci').style.scale=open?'1':(.7+.3*k).toFixed(3);c.style.opacity=on?(open?1:.45+.5*k).toFixed(3):''});})(0);
  const chips=[...box.children];let tx=0,ty=0,cx=0,cy=0;addEventListener('mousemove',e=>{tx=e.clientX/innerWidth-.5;ty=e.clientY/innerHeight-.5},{passive:true});
- (function par(){cx+=(tx-cx)*.06;cy+=(ty-cy)*.06;if(!box.classList.contains('orbit-mode'))chips.forEach(c=>{const d=+c.dataset.d;c.style.transform=`translate(${cx*d}px,${cy*d}px)`});else chips.forEach(c=>c.style.transform='');requestAnimationFrame(par)})()})();
+ let pl=performance.now();(function par(now){now=now||performance.now();const f=Math.min(4,(now-pl)/16.667);pl=now;const k=1-Math.pow(.94,f);cx+=(tx-cx)*k;cy+=(ty-cy)*k;if(!box.classList.contains('orbit-mode'))chips.forEach(c=>{const d=+c.dataset.d;c.style.transform=`translate(${cx*d}px,${cy*d}px)`});;requestAnimationFrame(par)})()})();
 (function dotName(){const sig=document.querySelector('.signature');if(!sig||sig.querySelector('.fx-word'))return;
  const G={F:['11111','10000','10000','11110','10000','10000','10000'],A:['01110','10001','10001','11111','10001','10001','10001'],R:['11110','10001','10001','11110','10100','10010','10001'],D:['11110','10001','10001','10001','10001','10001','11110'],I:['11111','00100','00100','00100','00100','00100','11111'],N:['10001','10001','11001','10101','10011','10001','10001']};
  const word=(sig.textContent.trim()||'Fardin').toUpperCase();if([...word].some(ch=>!G[ch]))return;
@@ -76,13 +82,11 @@ const ITEMS=[["k7", "bolt", "#ffd23f", "Built", "Xeno firmware", 0, 18], ["k8", 
   <g class="tv-plane"><path d="M8 0 L-5 -5 L-2 0 L-5 5 Z" fill="#eaf6ff"/><animateMotion dur="7s" repeatCount="indefinite" rotate="auto" path="${route}"/></g>
   ${pin('bd',bx,by,'Bangladesh',1)}${pin('th',tx,ty,'Thailand',-1)}${pin('my',mx,my,'Malaysia',-1)}</g>
  </svg></figure>
- <div class="tv-cards">${C.map(([k,n,tag,code,tz],i)=>`<article class="tv-card" data-k="${k}" data-tz="${tz}"><span class="tv-flag">${FL[k]}</span><div class="tv-tx"><small>${String(i+1).padStart(2,'0')} · ${code}${i===0?' · home':''}</small><h3>${n}</h3><p><span class="tv-tag${i===0?' home':''}">${tag}</span><span class="tv-time" aria-label="Local time"></span></p></div></article>`).join('')}
-  <p class="tv-note">${C.length} countries · ${C.length} time zones</p></div></div>`;
+ <div class="tv-cards tv-flags">${C.map(([k,n])=>`<article class="tv-card" data-k="${k}" aria-label="${n}" title="${n}"><span class="tv-flag">${FL[k]}</span></article>`).join('')}</div></div>`;
  after.after(sec);
  const land=sec.querySelector('.tv-land');
  fetch('assets/travel-shapes.json?v=1').then(r=>r.ok?r.json():null).then(g=>{if(!g)return;land.innerHTML=`<path class="tv-ctx" d="${g.ctx}"/>`+Object.entries(g.hl).map(([k,d])=>`<path class="tv-cty" data-k="${k}" d="${d}"/>`).join('');land.querySelectorAll('[data-k]').forEach(bind)}).catch(()=>{});
- const tick=()=>{const now=Date.now();sec.querySelectorAll('.tv-card').forEach(c=>{const d=new Date(now+(+c.dataset.tz)*3600e3);c.querySelector('.tv-time').textContent=d.toISOString().slice(11,16)+' local'})};tick();setInterval(tick,15000);
- const hl=k=>{sec.querySelectorAll('[data-k]').forEach(e=>e.classList.toggle('hl',e.dataset.k===k))};
+  const hl=k=>{sec.querySelectorAll('[data-k]').forEach(e=>e.classList.toggle('hl',e.dataset.k===k))};
  const bind=e=>{e.addEventListener('pointerenter',()=>hl(e.dataset.k));e.addEventListener('pointerleave',()=>hl(null))};
  sec.querySelectorAll('[data-k]').forEach(bind);
 })();
@@ -126,9 +130,9 @@ const ITEMS=[["k7", "bolt", "#ffd23f", "Built", "Xeno firmware", 0, 18], ["k8", 
   const size=()=>{dpr=Math.min(devicePixelRatio,2);W=hero.clientWidth;H=hero.clientHeight;c.width=W*dpr;c.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);const n=Math.round(Math.min(90,W*H/14000));pts=Array.from({length:n},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.35,r:Math.random()*1.6+.6}))};
   size();addEventListener('resize',size);hero.addEventListener('mousemove',e=>{const r=c.getBoundingClientRect();mx=e.clientX-r.left;my=e.clientY-r.top},{passive:true});hero.addEventListener('mouseleave',()=>{mx=my=-1e4});
   new IntersectionObserver(e=>vis=e[0].isIntersecting).observe(hero);
-  (function draw(){requestAnimationFrame(draw);if(!vis)return;g.clearRect(0,0,W,H);
-   for(const p of pts){const dx=p.x-mx,dy=p.y-my,d=Math.hypot(dx,dy);if(d<140){p.vx+=dx/d*.06;p.vy+=dy/d*.06}p.vx*=.985;p.vy*=.985;if(Math.hypot(p.vx,p.vy)<.12){p.vx+=(Math.random()-.5)*.05;p.vy+=(Math.random()-.5)*.05}
-    p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>W)p.vx*=-1;if(p.y<0||p.y>H)p.vy*=-1}
+  let nl=performance.now();(function draw(now){requestAnimationFrame(draw);now=now||performance.now();const f=Math.min(4,(now-nl)/16.667);nl=now;if(!vis)return;g.clearRect(0,0,W,H);const dec=Math.pow(.985,f);
+   for(const p of pts){const dx=p.x-mx,dy=p.y-my,d=Math.hypot(dx,dy);if(d<140&&d>0){p.vx+=dx/d*.06*f;p.vy+=dy/d*.06*f}p.vx*=dec;p.vy*=dec;if(Math.hypot(p.vx,p.vy)<.12){p.vx+=(Math.random()-.5)*.05*f;p.vy+=(Math.random()-.5)*.05*f}
+    p.x+=p.vx*f;p.y+=p.vy*f;if(p.x<0||p.x>W)p.vx*=-1;if(p.y<0||p.y>H)p.vy*=-1}
    for(let i=0;i<pts.length;i++){const a=pts[i];for(let j=i+1;j<pts.length;j++){const b=pts[j],d=Math.hypot(a.x-b.x,a.y-b.y);if(d<120){g.strokeStyle=`rgba(0,212,239,${(1-d/120)*.22})`;g.lineWidth=1;g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke()}}
     const dm=Math.hypot(a.x-mx,a.y-my);if(dm<180){g.strokeStyle=`rgba(0,233,172,${(1-dm/180)*.45})`;g.beginPath();g.moveTo(a.x,a.y);g.lineTo(mx,my);g.stroke()}
     g.fillStyle='rgba(120,240,255,.75)';g.beginPath();g.arc(a.x,a.y,a.r,0,7);g.fill()}})()}
@@ -137,14 +141,14 @@ const ITEMS=[["k7", "bolt", "#ffd23f", "Built", "Xeno firmware", 0, 18], ["k8", 
   let x=0,y=0,rx=0,ry=0;addEventListener('mousemove',e=>{x=e.clientX;y=e.clientY;dot.style.transform=`translate(${x}px,${y}px)`;ring.classList.add('on');dot.classList.add('on');
    ring.classList.toggle('big',!!e.target.closest('a,button,.project-card,.experience-card')||document.body.classList.contains('onbot'))},{passive:true});
   document.addEventListener('mouseleave',()=>{ring.classList.remove('on');dot.classList.remove('on')});
-  (function f(){rx+=(x-rx)*.18;ry+=(y-ry)*.18;ring.style.transform=`translate(${rx}px,${ry}px)`;requestAnimationFrame(f)})()}
+  let cl=performance.now();(function f(now){now=now||performance.now();const k=1-Math.pow(.82,Math.min(4,(now-cl)/16.667));cl=now;rx+=(x-rx)*k;ry+=(y-ry)*k;ring.style.transform=`translate(${rx}px,${ry}px)`;requestAnimationFrame(f)})()}
 })();
 const flyCanvas=document.createElement('canvas');flyCanvas.id='fly';flyCanvas.setAttribute('aria-hidden','true');document.body.appendChild(flyCanvas);
 const V3=THREE.Vector3,UP=new V3(0,1,0);
-const dl=new DRACOLoader();dl.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
+const dl=new DRACOLoader();dl.setDecoderPath('assets/draco/');
 const gl=new GLTFLoader();gl.setDRACOLoader(dl);
 const cv=document.getElementById('fly'),small=innerWidth<700;
-const R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.15;
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,powerPreference:'high-performance'});R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.15;
 const S=new THREE.Scene();S.environment=new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;
 S.add(new THREE.HemisphereLight(0xffffff,0x334,1.1));const key=new THREE.DirectionalLight(0xffffff,2);key.position.set(3,5,6);S.add(key);
 const C=new THREE.PerspectiveCamera(30,innerWidth/innerHeight,.1,100);C.position.z=14;
@@ -170,7 +174,7 @@ const PSALL=[mist,bubbles,dust,sparks];
 const rigid=[];
 function spawnBox(sx,sy,sz,color,p,v,av){const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),new THREE.MeshStandardMaterial({color,roughness:.6,metalness:.1}));m.position.copy(p);S.add(m);const b={m,v:v.clone(),av,hh:Math.max(sx,sy)/2,life:7,rest:0};rigid.push(b);return b}
 function stepRigid(){const g=GROUND();for(let i=rigid.length-1;i>=0;i--){const b=rigid[i];b.v.y-=9.8*.75*DT;b.m.position.addScaledVector(b.v,DT);b.m.rotation.z+=b.av*DT;
- if(b.m.position.y-b.hh<g){b.m.position.y=g+b.hh;if(Math.abs(b.v.y)>.6){b.v.y*=-.42;b.av*=.6}else{b.v.y=0;b.av*=.85;b.m.rotation.z+=(Math.round(b.m.rotation.z/(Math.PI/2))*Math.PI/2-b.m.rotation.z)*.2}b.v.x*=.82}
+ if(b.m.position.y-b.hh<g){b.m.position.y=g+b.hh;if(Math.abs(b.v.y)>.6){b.v.y*=-.42;b.av*=.6}else{b.v.y=0;b.av*=Math.pow(.85,DT*60);b.m.rotation.z+=(Math.round(b.m.rotation.z/(Math.PI/2))*Math.PI/2-b.m.rotation.z)*(1-Math.pow(.8,DT*60))}b.v.x*=Math.pow(.82,DT*60)}
  b.life-=DT;if(b.life<1){b.m.material.transparent=true;b.m.material.opacity=Math.max(0,b.life)}if(b.life<=0){S.remove(b.m);rigid.splice(i,1)}}}
 
 /* ---------- model prep: recentre every part, group spinning parts ---------- */
@@ -187,7 +191,7 @@ const WEAPON={battlebot:/^roller(?!_mount)/i};
 const FB={rov:[/pincer|manipulator|viewport/i,/tether|aft_housing/i],sixrov:[/jaw|gripper|front_collar|manipulator/i,/rear_cap/i]};
 const CFG={drone2:{s:.8,alt:1},sprayer:{s:.85},sixrov:{s:.85,alt:1},rov:{s:.8,alt:1},rover:{s:.78,ground:1},redbot:{s:.7,ground:1},battlebot:{s:.6,ground:1,rx:-Math.PI/2},noodle:{s:.62,ground:1,keep:1},bookatm:{s:.75,ground:1}};
 const ACT={};
-function build(name){gl.load('assets/models/'+name+'.glb',g=>{const root=g.scene,cfg=CFG[name];prepParts(root);const sg=SPIN[name]?spinGroups(root,...SPIN[name]):[];
+function build(name){return new Promise(RES=>gl.load('assets/models/'+name+'.glb?v=2',g=>{const root=g.scene,cfg=CFG[name];prepParts(root);const sg=SPIN[name]?spinGroups(root,...SPIN[name]):[];
  const wg=WEAPON[name]?spinGroups(root,WEAPON[name],null,true,true):[];
  let front=null;if(FB[name]){const bf=new THREE.Box3(),bk=new THREE.Box3();root.traverse(o=>{if(!o.isMesh)return;if(FB[name][0].test(o.name))bf.expandByObject(o);else if(FB[name][1].test(o.name))bk.expandByObject(o)});if(!bf.isEmpty()&&!bk.isEmpty())front=bf.getCenter(new V3()).sub(bk.getCenter(new V3()))}
  let hood=null;root.traverse(o=>{if(/faceted_hood/i.test(o.name))hood=o});
@@ -202,8 +206,10 @@ function build(name){gl.load('assets/models/'+name+'.glb',g=>{const root=g.scene
  ACT[name]={name,w,yaw,base,root,sg,front,cfgS:cfg.s,hood,hoodY:hood&&hood.position.y,fwdX,len,hgt,seed:Math.random()*10,
   spin(rate){sg.forEach((g,i)=>g.pv.rotation[g.ax]+=rate*(cfg.alt&&i%2?-1:1))},
   weapon(rate){wg.forEach(g=>g.pv.rotation[g.ax]+=rate)},wg,
-  face(dir){yaw.rotation.y=dir>0?-.42:Math.PI+.42}}})}
-['rover','drone2','sixrov','rov','redbot','battlebot','noodle'].forEach(build);
+  face(dir){yaw.rotation.y=dir>0?-.42:Math.PI+.42}};RES()},undefined,()=>RES()))}
+build('rov');
+(async()=>{const de=document.documentElement;await new Promise(r=>{if(de.classList.contains('lit'))r();else{addEventListener('portfolio-lit',r,{once:true});setTimeout(r,5000)}});
+ for(const n of small?['drone2','sixrov']:['drone2','sixrov','rover','noodle','battlebot','redbot'])await build(n)})();
 
 /* ---------- flight & swim physics ---------- */
 const G=6;
@@ -235,7 +241,7 @@ M.drone2=function*(a){const dir=Math.random()<.5?1:-1,w=W(),h=H(),b={p:new V3(-d
  const lx=dir*(Math.random()*.4-.1)*w,hh=a.hgt/2,landY=GROUND()+hh;
  for(let t=0;t<5&&b.p.distanceTo(new V3(lx,h*.2,0))>.25;t+=DT){fly(a,b,new V3(lx,h*.2,0));yield}
  for(let t=0;t<4&&b.p.y>landY+.02;t+=DT){fly(a,b,new V3(lx,landY-.2,0),{kp:1.4,kd:2.6,amax:3});if(b.p.y<landY){b.p.y=landY;break}yield}
- let rot=1;for(let t=0;t<2.2;t+=DT){b.p.y=landY;b.v.set(0,0,0);a.w.position.copy(b.p);a.w.rotation.z*=.85;rot=Math.max(0,rot-DT*.8);a.spin(DT*20*rot);yield}
+ let rot=1;for(let t=0;t<2.2;t+=DT){b.p.y=landY;b.v.set(0,0,0);a.w.position.copy(b.p);a.w.rotation.z*=Math.pow(.85,DT*60);rot=Math.max(0,rot-DT*.8);a.spin(DT*20*rot);yield}
  for(let t=0;t<1;t+=DT){rot=Math.min(1,rot+DT);a.spin(DT*30*rot);dust.emit(new V3(b.p.x,GROUND()+.05,0),new V3((Math.random()-.5)*3,.4,0),.6,.8);yield}
  for(let t=0;t<7;t+=DT){fly(a,b,new V3(dir*(w+3),h*.7,0),{amax:6});if(Math.abs(b.p.x)>w+2.5)break;yield}}
 // Sprayer drone: low pass over the page spraying mist like over a crop field
@@ -280,7 +286,7 @@ M.battlebot=function*(a){const dir=Math.random()<.5?1:-1,w=W();a.w.visible=true;
  for(let t=0;t<9;t+=DT){a.weapon(DT*20);drive(a,b,dir*(w+2.5),{vmax:3.4,amax:2.5});if(dir*b.x>w+2)break;yield}}
 // Book ATM: rises from the floor and dispenses books
 M.bookatm=function*(a){const side=Math.random()<.5?1:-1,w=W(),x=side*(w-a.len*.6);a.w.visible=true;a.yaw.rotation.y=side>0?-.55:.55;let y=GROUND()-a.hgt-.2;a.w.rotation.set(0,0,0);
- for(let t=0;t<1.4;t+=DT){y+=(GROUND()-y)*.08;a.w.position.set(x,y,.4);yield}a.w.position.y=GROUND();
+ for(let t=0;t<1.4;t+=DT){y+=(GROUND()-y)*(1-Math.pow(.92,DT*60));a.w.position.set(x,y,.4);yield}a.w.position.y=GROUND();
  const cols=[0xc6ff3d,0x8b5cff,0xff7a45,0x3ad1ff];for(let i=0;i<4;i++){for(let t=0;t<.15;t+=DT){a.w.position.x=x+Math.sin(t*90)*.015;yield}
   spawnBox(.42,.1,.3,cols[i],new V3(x-side*a.len*.45,GROUND()+a.hgt*.45,.9),new V3(-side*(1.6+Math.random()),2.4+Math.random(),0),side*(3+Math.random()*4));yield* wait(1.1)}
  yield* wait(1.2);for(let t=0;t<1.2;t+=DT){a.w.position.y-=DT*a.hgt*1.2;yield}}
@@ -304,7 +310,7 @@ function noodleFace(a){let scr=null;a.root.traverse(o=>{if(!o.isMesh)return;if(o
 // Noodle: waddles across the floor, stops to face you, shows a mood, hops, winks, waddles off
 M.noodle=function*(a){const dir=Math.random()<.5?1:-1,w=W();a.w.visible=true;const F=a.faceUI||(a.faceUI=noodleFace(a));F.set('neutral');F.look(dir*6);
  let x=-dir*(w+1.5),ph=0,yaw=dir*.75,bt=0;const stop=dir*w*(Math.random()*.4-.2);
- const step=(v)=>{x+=v*DT;ph+=Math.abs(v)*DT*7.5;const gr=GROUND();a.w.position.set(x,gr+Math.abs(Math.sin(ph))*.09,.7);a.w.rotation.set(0,0,Math.sin(ph)*.13*Math.min(1,Math.abs(v)*1.5));a.yaw.rotation.y+=(yaw-a.yaw.rotation.y)*.12;
+ const step=(v)=>{x+=v*DT;ph+=Math.abs(v)*DT*7.5;const gr=GROUND();a.w.position.set(x,gr+Math.abs(Math.sin(ph))*.09,.7);a.w.rotation.set(0,0,Math.sin(ph)*.13*Math.min(1,Math.abs(v)*1.5));a.yaw.rotation.y+=(yaw-a.yaw.rotation.y)*(1-Math.pow(.88,DT*60));
   if(bt<=0&&Math.random()<DT*.3)bt=.18;if(bt>0){bt-=DT;F.blink(1-Math.sin((1-bt/.18)*Math.PI))}else F.blink(1);
   if(Math.abs(v)>.2&&Math.abs(Math.sin(ph))<.06&&Math.random()<.5)dust.emit(new V3(x+Math.sign(Math.sin(ph*2))*.12,gr+.03,.7),new V3(-v*.2,.35,0),.25,.5)};
  const hold=function*(s,shake=0){for(let t=0;t<s;t+=DT){step(0);if(shake)a.w.rotation.z=Math.sin(t*40)*shake;yield}};
@@ -347,13 +353,13 @@ function markLit(){if(LIT)return;LIT=true;RT.classList.add('lit');dispatchEvent(
 ['pointerdown','wheel','keydown','touchstart'].forEach(ev=>addEventListener(ev,()=>{SKIP=true},{passive:true,once:true}));
 function* flare(x,y,r0){const D=Math.hypot(innerWidth,innerHeight)*1.3;for(let t=0;t<1.3;t+=DT){const k=t/1.3,e=1-Math.pow(1-k,3);setLight(x,y,r0+(D-r0)*e,.94*(1-Math.pow(k,1.6)));if(k>.45)markLit();yield}setLight(x,y,D,0);markLit();RT.classList.add('lit-done')}
 M.intro=function*(a){const w=W(),h=H(),dir=1,b={p:new V3(-w-1.2,h*.42,0),v:new V3()};a.w.visible=true;a.face(dir);a.beam.visible=true;a.beam.power=2.4;
- let sx=0,sy=0,r=120;const track=(k,rr)=>{a.w.updateMatrixWorld(true);const tp=a.beam.tip(k).project(C);sx=(tp.x+1)/2*innerWidth;sy=(1-tp.y)/2*innerHeight;r+=(rr-r)*.08;setLight(sx,sy,r)};
- for(let t=0;t<1.7&&!SKIP;t+=DT){swim(a,b,new V3(-w*.74,h*.4,0),dir);a.beam.rotation.z=Math.sin(T*1.3)*.12-.04;track(.58,230);yield}
- for(let t=0;t<1.7&&!SKIP;t+=DT){swim(a,b,new V3(-w*.58,h*.36,0),dir);a.beam.rotation.z=Math.sin(t*2.4)*.32-.12;track(.62,300);yield}
- for(let t=0;t<.8&&!SKIP;t+=DT){swim(a,b,new V3(-w*.3,h*.3,0),dir);a.beam.rotation.z*=.9;track(.7,380);yield}
+ let sx=0,sy=0,r=120;const track=(k,rr)=>{a.w.updateMatrixWorld(true);const tp=a.beam.tip(k).project(C);sx=(tp.x+1)/2*innerWidth;sy=(1-tp.y)/2*innerHeight;r+=(rr-r)*(1-Math.pow(.92,DT*60));setLight(sx,sy,r)};
+ for(let t=0;t<.9&&!SKIP;t+=DT){swim(a,b,new V3(-w*.74,h*.4,0),dir);a.beam.rotation.z=Math.sin(T*1.3)*.12-.04;track(.58,230);yield}
+ for(let t=0;t<.9&&!SKIP;t+=DT){swim(a,b,new V3(-w*.58,h*.36,0),dir);a.beam.rotation.z=Math.sin(t*2.4)*.32-.12;track(.62,300);yield}
+ for(let t=0;t<.5&&!SKIP;t+=DT){swim(a,b,new V3(-w*.3,h*.3,0),dir);a.beam.rotation.z*=Math.pow(.9,DT*60);track(.7,380);yield}
  const fl=flare(sx,sy,r);for(let t=0;t<1.3;t+=DT){swim(a,b,new V3(-w*.15,h*.3,0),dir);a.beam.power=2.4-1.4*Math.min(1,t/1.3);fl.next();yield}while(!fl.next().done){}
  a.beam.power=1;for(let t=0;t<9;t+=DT){swim(a,b,new V3(w+3,h*.2,0),dir);if(b.p.x>w+2)break;yield}a.beam.visible=false}
-function* introLane(st){let waited=0;while(true){decorate();const a=ACT.rov;if(a&&a.beam)break;waited+=DT;if(waited>6||SKIP){yield* flare(innerWidth*.3,innerHeight*.35,120);yield* lane(pick(['sixrov','rov']),st);return}yield}
+function* introLane(st){let waited=0;while(true){decorate();const a=ACT.rov;if(a&&a.beam)break;waited+=DT;if(waited>3.5||SKIP){yield* flare(innerWidth*.3,innerHeight*.35,120);yield* lane(pick(['sixrov','rov']),st);return}yield}
  const a=ACT.rov;st.cur=a;yield* M.intro(a);st.cur=null;a.w.visible=false;yield* wait(1.5);yield* lane(pick(['sixrov','rov']),st)}
 const waterLane={cur:null,intro:1};
 if(RMOT){markLit();RT.classList.add('lit-done');waterLane.g=lane(pick(['sixrov','rov']),waterLane)}else waterLane.g=introLane(waterLane);
@@ -387,9 +393,47 @@ let hintShown=0;function hoverStep(){const a=hx<0?null:hit(hx,hy);document.body.
  let show=null;if(a&&!PAUSE)show=a;if(show){const o=screenOf(show);hint.style.left=o.sx+'px';hint.style.top=(o.sy-o.r*.9)+'px'}hint.classList.toggle('on',!!show)}
 
 let SHAKE=0,last=0,lastScroll=scrollY;
-(function loop(ms){requestAnimationFrame(loop);const t=ms/1000;DT=Math.min(.033,Math.max(.001,t-last));last=t;T=t;
+// Adaptive resolution: keep frames inside the screen's refresh budget (8.3 ms at 120 Hz).
+const PR_MAX=Math.min(devicePixelRatio,1.5);let PRc=PR_MAX,FT=1/60,RI=1/60,slow=0,fast=0;
+function adapt(raw){if(!(raw>0&&raw<.1))return;FT+=(raw-FT)*.05;RI=Math.min(RI*1.002,raw);
+ if(FT>RI*1.35){if(++slow>90&&PRc>1){PRc=Math.max(1,PRc-.25);R.setPixelRatio(PRc);slow=0;fast=0}}else slow=0;
+ if(FT<RI*1.08){if(++fast>900&&PRc<PR_MAX){PRc=Math.min(PR_MAX,PRc+.25);R.setPixelRatio(PRc);fast=0}}else fast=0}
+
+(function loop(ms){requestAnimationFrame(loop);const t=ms/1000;adapt(t-last);DT=Math.min(.033,Math.max(.001,t-last));last=t;T=t;
  SV=(scrollY-lastScroll)/innerHeight*2*H();lastScroll=scrollY;
  
  lanes.forEach(l=>{if(!LIT&&!l.intro)return;if(!(PAUSE&&l.cur===PAUSE))l.g.next()});if(PAUSE&&/^(drone2|sixrov|rov)$/.test(PAUSE.name))PAUSE.spin(DT*14);if(PAUSE&&PAUSE.name==='drone2')PAUSE.w.position.y+=Math.sin(T*3)*.002;hoverStep();PSALL.forEach(p=>p.step());stepRigid();
- C.position.x=(Math.random()-.5)*SHAKE;C.position.y=(Math.random()-.5)*SHAKE;SHAKE*=.88;
+ C.position.x=(Math.random()-.5)*SHAKE;C.position.y=(Math.random()-.5)*SHAKE;SHAKE*=Math.pow(.88,DT*60);
  R.render(S,C)})(0);
+
+/* ---------- 3D Works: rendered thumbnails + an interactive viewer in the project dialog ---------- */
+function styleModel(name,root){
+ if(name==='battlebot'){root.rotation.x=-Math.PI/2;root.updateMatrixWorld(true)}
+ if(name==='noodle')root.traverse(o=>{if(!o.isMesh)return;const m=o.material,n=m.name;m.envMapIntensity=.6;
+  if(n==='fur'){m.color.set(0xd48a1c);m.roughness=.6;m.metalness=0}else if(n==='spot'){m.color.set(0x6b2f14);m.roughness=.55;m.metalness=0}
+  else if(n==='screen'){m.color.set(0x050506);m.roughness=.9;m.metalness=0;m.envMapIntensity=0}else if(/^eye/.test(n)){m.color.set(0xffffff);m.emissive.set(0xeaf4ff);m.emissiveIntensity=1.4;m.toneMapped=false}})}
+function studio(canvas){const r=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.15;
+ const s=new THREE.Scene();s.environment=new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(),.04).texture;
+ s.add(new THREE.HemisphereLight(0xffffff,0x223344,1.1));const k=new THREE.DirectionalLight(0xffffff,2.2);k.position.set(3,5,6);s.add(k);const rim=new THREE.DirectionalLight(0x7fe9ff,1.4);rim.position.set(-5,2,-4);s.add(rim);
+ return {r,s,cam:new THREE.PerspectiveCamera(28,4/3,.01,100)}}
+function frameModel(cam,root,az=.8,el=.3){const b=new THREE.Box3().setFromObject(root),c=b.getCenter(new V3());const holder=new THREE.Group();root.position.sub(c);holder.add(root);
+ const rad=b.getBoundingSphere(new THREE.Sphere()).radius,d=rad/Math.sin(cam.fov*Math.PI/360)*.8;
+ cam.position.set(Math.sin(az)*Math.cos(el)*d,Math.sin(el)*d,Math.cos(az)*Math.cos(el)*d);cam.near=d/100;cam.far=d*10;cam.lookAt(0,0,0);cam.updateProjectionMatrix();return {holder,rad,d}}
+const loadGLB=name=>new Promise((res,rej)=>gl.load('assets/models/'+name+'.glb?v=2',g=>res(g.scene),undefined,rej));
+const disposeTree=o=>o.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.material)[].concat(m.material).forEach(x=>x.dispose())});
+
+(function viewer(){const host=document.getElementById('dialog-content'),dlg=document.getElementById('project-dialog');if(!host||!dlg)return;let cur=null;
+ const stop=()=>{if(!cur)return;cancelAnimationFrame(cur.raf);cur.ro&&cur.ro.disconnect();cur.ctl&&cur.ctl.dispose();if(cur.holder)disposeTree(cur.holder);cur.st.r.dispose();cur.st.r.forceContextLoss();cur=null};
+ dlg.addEventListener('close',stop);
+ new MutationObserver(async()=>{stop();const box=host.querySelector('.glb-view[data-glb]');if(!box)return;
+  const name=box.dataset.glb,cv=document.createElement('canvas');box.prepend(cv);box.classList.add('loading');
+  let st;try{st=studio(cv)}catch(e){box.classList.add('no-gl');return}
+  const me=cur={st,raf:0};const size=()=>{const w=box.clientWidth,h=box.clientHeight;st.r.setPixelRatio(Math.min(devicePixelRatio,2));st.r.setSize(w,h,false);st.cam.aspect=w/h;st.cam.updateProjectionMatrix()};size();
+  me.ro=new ResizeObserver(size);me.ro.observe(box);
+  const [{OrbitControls},root]=await Promise.all([import('three/addons/controls/OrbitControls.js'),loadGLB(name)]).catch(()=>[{},null]);
+  if(cur!==me)return;if(!root||!OrbitControls){box.classList.add('no-gl');return}
+  styleModel(name,root);const f=frameModel(st.cam,root,name==='noodle'?.35:.8,.28);st.s.add(f.holder);me.holder=f.holder;size();
+  const ctl=me.ctl=new OrbitControls(st.cam,cv);ctl.enableDamping=true;ctl.enablePan=false;ctl.autoRotate=!matchMedia('(prefers-reduced-motion: reduce)').matches;ctl.autoRotateSpeed=1.6;ctl.minDistance=f.d*.45;ctl.maxDistance=f.d*1.8;
+  ctl.addEventListener('start',()=>{ctl.autoRotate=false;box.classList.add('touched')});
+  box.classList.remove('loading');box.classList.add('ready');
+  (function tick(){if(cur!==me)return;me.raf=requestAnimationFrame(tick);ctl.update();st.r.render(st.s,st.cam)})()}).observe(host,{childList:true})})();
