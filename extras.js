@@ -22,24 +22,69 @@ const ITEMS=[["k7", "bolt", "#ffd23f", "Built", "Xeno firmware", 0, 18], ["k8", 
    c.style.left=x+'px';c.style.top=y+'px';c.style.zIndex=open?7:(sn>0?5:0);c.querySelector('.ci').style.scale=open?'1':(.7+.3*k).toFixed(3);c.style.opacity=box.classList.contains('on')?(open?1:.45+.5*k).toFixed(3):''});})(0);
  const chips=[...box.children];let tx=0,ty=0,cx=0,cy=0;addEventListener('mousemove',e=>{tx=e.clientX/innerWidth-.5;ty=e.clientY/innerHeight-.5},{passive:true});
  (function par(){cx+=(tx-cx)*.06;cy+=(ty-cy)*.06;if(!box.classList.contains('orbit-mode'))chips.forEach(c=>{const d=+c.dataset.d;c.style.transform=`translate(${cx*d}px,${cy*d}px)`});else chips.forEach(c=>c.style.transform='');requestAnimationFrame(par)})()})();
-(function dotName(){const sig=document.querySelector('.signature');if(!sig||sig.querySelector('.dm'))return;
- const G={F:['11111','10000','10000','11110','10000','10000','10000'],A:['01110','10001','10001','11111','10001','10001','10001'],R:['11110','10001','10001','11110','10100','10010','10001'],D:['11110','10001','10001','10001','10001','10001','11110'],I:['11111','00100','00100','00100','00100','00100','11111'],N:['10001','11001','11001','10101','10011','10011','10001']};
+(function dotName(){const sig=document.querySelector('.signature');if(!sig||sig.querySelector('.fx-word'))return;
+ const G={F:['11111','10000','10000','11110','10000','10000','10000'],A:['01110','10001','10001','11111','10001','10001','10001'],R:['11110','10001','10001','11110','10100','10010','10001'],D:['11110','10001','10001','10001','10001','10001','11110'],I:['11111','00100','00100','00100','00100','00100','11111'],N:['10001','10001','11001','10101','10011','10001','10001']};
  const word=(sig.textContent.trim()||'Fardin').toUpperCase();if([...word].some(ch=>!G[ch]))return;
- const dm=document.createElement('span');dm.className='dm';dm.setAttribute('aria-hidden','true');const cols=[];
- [...word].forEach((ch,li)=>{const L=document.createElement('span');L.className='dm-l';for(let r=0;r<7;r++)for(let c=0;c<5;c++){const d=document.createElement('i');if(G[ch][r][c]==='1')d.className='on';const gc=li*6+c;(cols[gc]=cols[gc]||[]).push(d);L.appendChild(d)}dm.appendChild(L)});
- const bar=document.createElement('b');bar.className='dm-bar';dm.appendChild(bar);
- sig.innerHTML=`<span class="sr-only">${word[0]+word.slice(1).toLowerCase()}</span>`;sig.appendChild(dm);sig.classList.add('dm-on');
- const N=cols.length,colX=i=>{const c=cols[i]&&cols[i][0];return c?c.offsetLeft+c.parentNode.offsetLeft+c.offsetWidth+3:0};
+ const NS='http://www.w3.org/2000/svg',ON='#edf1f3',HOT='#9fd0ff',OFF='rgba(237,241,243,0.06)',RED='#ff3d6e';
  const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
- const paint=(k,fresh)=>{cols.forEach((col,i)=>{if(!col)return;const lit=fresh?i<=k:true,blue=i>k-3&&i<=k;col.forEach(d=>{d.classList.toggle('lit',lit&&d.classList.contains('on'));d.classList.toggle('blue',blue&&d.classList.contains('on'))})})};
+ const svg=document.createElementNS(NS,'svg');svg.setAttribute('class','fx-word');svg.setAttribute('aria-hidden','true');svg.setAttribute('shape-rendering','crispEdges');
+ const cells=[];let x0=0;
+ [...word].forEach((ch,li)=>{G[ch].forEach((row,y)=>[...row].forEach((b,x)=>{const r=document.createElementNS(NS,'rect');r.setAttribute('x',x0+x+.04);r.setAttribute('y',y+.04);r.setAttribute('width',.92);r.setAttribute('height',.92);r.setAttribute('rx',.08);const lit=b==='1';r.setAttribute('fill',lit&&RM?ON:OFF);svg.appendChild(r);cells.push({r,x:x0+x,y,lit,li})}));x0+=6});
+ const W=x0-1;svg.setAttribute('viewBox',`-0.2 -0.2 ${W+2} 7.4`);
+ svg.insertAdjacentHTML('beforeend',`<defs><filter id="fxBeamGlow" x="-200%" y="-20%" width="500%" height="140%"><feGaussianBlur stdDeviation="0.35"/></filter></defs><g class="fx-beam" opacity="0"><rect x="-0.25" y="-0.6" width="0.5" height="8.2" fill="${HOT}" opacity="0.5" filter="url(#fxBeamGlow)"/><rect x="-0.05" y="-0.6" width="0.1" height="8.2" fill="#fff"/></g><rect class="fx-cursor" x="${W+0.6}" y="6.04" width="0.92" height="0.92" rx="0.08" fill="#00e6ab" opacity="0"/>`);
+ sig.innerHTML=`<span class="sr-only">${word[0]+word.slice(1).toLowerCase()}</span>`;sig.appendChild(svg);sig.classList.add('dm-on');
+ if(RM)return;
+ const beam=svg.querySelector('.fx-beam'),cursor=svg.querySelector('.fx-cursor'),lit=cells.filter(c=>c.lit),wait=ms=>new Promise(r=>setTimeout(r,ms)),N=word.length;
+ async function boot(){for(let y=0;y<7;y++){for(const c of lit.filter(c=>c.y===y).sort((a,b)=>a.x-b.x)){c.r.setAttribute('fill',HOT);setTimeout(()=>c.r.setAttribute('fill',ON),140)}await wait(85)}}
+ async function scan(){beam.setAttribute('opacity','1');for(let x=-1;x<=W+1;x++){beam.setAttribute('transform',`translate(${x+.5} 0)`);for(const c of lit)if(c.x===x){c.r.setAttribute('fill',HOT);setTimeout(()=>c.r.setAttribute('fill',ON),220)}await wait(42)}beam.setAttribute('opacity','0')}
+ async function reboot(){const li=Math.floor(Math.random()*N),mine=lit.filter(c=>c.li===li);for(const c of mine)c.r.setAttribute('fill',OFF);await wait(260);for(let y=0;y<7;y++){for(const c of mine)if(c.y===y)c.r.setAttribute('fill',y%2?ON:HOT);await wait(55)}for(const c of mine)c.r.setAttribute('fill',ON)}
+ async function glitch(strong){const frames=strong?7:4;for(let f=0;f<frames;f++){const rows=new Set(),n=1+Math.floor(Math.random()*(strong?3:2));while(rows.size<n)rows.add(Math.floor(Math.random()*7));for(const c of lit){if(rows.has(c.y)){const dx=(Math.random()<.5?-1:1)*(.3+Math.random()*(strong?1.4:.8));c.r.setAttribute('transform',`translate(${dx.toFixed(2)} 0)`);c.r.setAttribute('fill',dx>0?RED:HOT)}else{c.r.removeAttribute('transform');c.r.setAttribute('fill',Math.random()<(strong?.08:.04)?OFF:ON)}}await wait(40+Math.random()*50)}for(const c of lit){c.r.removeAttribute('transform');c.r.setAttribute('fill',ON)}}
  let busy=false;
- const scan=(fresh)=>{if(busy)return;busy=true;dm.classList.add('scanning');let k=-1;const step=()=>{k++;paint(k,fresh);bar.style.left=colX(Math.min(k,N-1))+'px';if(k<N-1)setTimeout(step,fresh?55:32);else setTimeout(()=>{paint(N+5,false);dm.classList.remove('scanning');busy=false},260)};step()};
- if(RM){paint(N+5,false);bar.style.left=colX(N-1)+'px';return}
- paint(-1,true);bar.style.left='0px';
- const go=()=>{setTimeout(()=>scan(true),250);setInterval(()=>{if(!document.hidden)scan(false)},7000)};
- if(document.documentElement.classList.contains('lit-done'))go();else{let done=false;const once=()=>{if(!done){done=true;go()}};addEventListener('portfolio-lit',once,{once:true});setTimeout(once,12500)}
- sig.addEventListener('pointerenter',()=>scan(false));
- addEventListener('resize',()=>{if(!busy)bar.style.left=colX(N-1)+'px'});
+ const run=async()=>{
+  let blink=true;setInterval(()=>{cursor.setAttribute('opacity',blink?'1':'0');blink=!blink},530);
+  setInterval(()=>{if(document.hidden||busy||Math.random()<.5)return;const few=lit.filter(()=>Math.random()<.05);few.forEach(c=>c.r.setAttribute('fill',Math.random()<.5?OFF:HOT));setTimeout(()=>few.forEach(c=>c.r.getAttribute('transform')||c.r.setAttribute('fill',ON)),70)},400);
+  busy=true;await wait(200);await boot();await glitch(true);busy=false;await wait(700);
+  sig.addEventListener('pointerenter',async()=>{if(busy)return;busy=true;await glitch(true);await scan();busy=false});
+  while(true){if(document.hidden||scrollY>innerHeight||busy){await wait(800);continue}
+   busy=true;await glitch(true);busy=false;await wait(900+Math.random()*900);
+   busy=true;await scan();busy=false;await wait(1200+Math.random()*1000);
+   busy=true;await glitch(false);busy=false;await wait(1400+Math.random()*1200);
+   if(Math.random()<.6){busy=true;await reboot();await wait(700);await glitch(false);busy=false}
+   await wait(1500+Math.random()*1500)}};
+ if(document.documentElement.classList.contains('lit-done'))run();else{let done=false;const once=()=>{if(!done){done=true;run()}};addEventListener('portfolio-lit',once,{once:true});setTimeout(once,12500)}
+})();
+(function travel(){if(document.getElementById('travel'))return;const after=document.getElementById('achievements');if(!after)return;
+ const P={bd:[90.41,23.81],th:[100.5,13.75],my:[101.69,3.14]},xy=([lo,la])=>[(lo-86)*19.3,(27.5-la)*20],W=656.2,H=580;
+ const [bx,by]=xy(P.bd),[tx,ty]=xy(P.th),[mx,my]=xy(P.my);
+ const route=`M${bx},${by} Q${bx+150},${by+40} ${tx},${ty} Q${tx+48},${ty+100} ${mx},${my}`;
+ let star='';for(let i=0;i<28;i++){const r=i%2?0.8:1.9,a=-Math.PI/2+i*Math.PI/14;star+=(10.6+r*Math.cos(a)).toFixed(2)+','+(4+r*Math.sin(a)).toFixed(2)+' '}
+ let stripes='';for(let i=0;i<14;i++)stripes+=`<rect y="${i}" width="28" height="1" fill="${i%2?'#fff':'#cc0001'}"/>`;
+ const FL={bd:'<svg viewBox="0 0 10 6"><rect width="10" height="6" fill="#006a4e"/><circle cx="4.5" cy="3" r="2" fill="#f42a41"/></svg>',
+  th:'<svg viewBox="0 0 9 6"><rect width="9" height="6" fill="#a51931"/><rect y="1" width="9" height="4" fill="#f4f5f8"/><rect y="2" width="9" height="2" fill="#2d2a4a"/></svg>',
+  my:`<svg viewBox="0 0 28 14">${stripes}<rect width="14" height="8" fill="#010066"/><circle cx="6" cy="4" r="3.1" fill="#fc0"/><circle cx="6.85" cy="4" r="2.55" fill="#010066"/><polygon points="${star}" fill="#fc0"/></svg>`};
+ const C=[['bd','Bangladesh','Home base','BD',6],['th','Thailand','Visited','TH',7],['my','Malaysia','Visited','MY',8]];
+ const pin=(k,x,y,lab,side)=>`<g class="tv-pin" data-k="${k}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle class="tv-ring" r="7"/><circle class="tv-dot" r="4.4"/><text x="${side>0?12:-12}" y="4.5" text-anchor="${side>0?'start':'end'}">${lab}</text></g>`;
+ const lat=[0,5,10,15,20,25],lon=[90,95,100,105,110,115];
+ const sec=document.createElement('section');sec.id='travel';sec.className='section wrap travel';sec.setAttribute('aria-labelledby','travel-title');
+ sec.innerHTML=`<div class="section-heading"><div><p class="eyebrow">TRAVEL LOG</p><h2 id="travel-title">Places I’ve <span class="gradient-text">been.</span></h2></div><p>Three countries so far, and counting.</p></div>
+ <div class="tv-grid"><figure class="tv-map" aria-label="Map of Bangladesh, Thailand and Malaysia with a route between them"><svg viewBox="-8 -8 ${W+16} ${H+16}" aria-hidden="true"><defs><pattern id="tvdots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1" fill="rgba(170,190,215,.1)"/></pattern><linearGradient id="tvroute" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00e9ac"/><stop offset=".55" stop-color="#00bdd4"/><stop offset="1" stop-color="#5aa9ff"/></linearGradient><linearGradient id="tvland" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00e6ab" stop-opacity=".26"/><stop offset="1" stop-color="#00bdd4" stop-opacity=".14"/></linearGradient><clipPath id="tvclip"><rect x="-8" y="-8" width="${W+16}" height="${H+16}" rx="18"/></clipPath></defs>
+  <g clip-path="url(#tvclip)"><rect x="-8" y="-8" width="${W+16}" height="${H+16}" fill="url(#tvdots)"/>
+  ${lat.map(la=>`<g class="tv-grat"><line x1="-8" x2="${W+8}" y1="${(27.5-la)*20}" y2="${(27.5-la)*20}"/><text x="${W-2}" y="${(27.5-la)*20-5}" text-anchor="end">${la}°${la?'N':''}</text></g>`).join('')}
+  ${lon.map(lo=>`<g class="tv-grat"><line y1="-8" y2="${H+8}" x1="${(lo-86)*19.3}" x2="${(lo-86)*19.3}"/><text x="${(lo-86)*19.3+5}" y="${H-6}">${lo}°E</text></g>`).join('')}
+  <g class="tv-land"></g>
+  <path class="tv-route-bg" d="${route}"/><path class="tv-route" d="${route}" pathLength="1"/>
+  <g class="tv-plane"><path d="M8 0 L-5 -5 L-2 0 L-5 5 Z" fill="#eaf6ff"/><animateMotion dur="7s" repeatCount="indefinite" rotate="auto" path="${route}"/></g>
+  ${pin('bd',bx,by,'Bangladesh',1)}${pin('th',tx,ty,'Thailand',-1)}${pin('my',mx,my,'Malaysia',-1)}</g>
+ </svg></figure>
+ <div class="tv-cards">${C.map(([k,n,tag,code,tz],i)=>`<article class="tv-card" data-k="${k}" data-tz="${tz}"><span class="tv-flag">${FL[k]}</span><div class="tv-tx"><small>${String(i+1).padStart(2,'0')} · ${code}${i===0?' · home':''}</small><h3>${n}</h3><p><span class="tv-tag${i===0?' home':''}">${tag}</span><span class="tv-time" aria-label="Local time"></span></p></div></article>`).join('')}
+  <p class="tv-note">${C.length} countries · ${C.length} time zones</p></div></div>`;
+ after.after(sec);
+ const land=sec.querySelector('.tv-land');
+ fetch('assets/travel-shapes.json?v=1').then(r=>r.ok?r.json():null).then(g=>{if(!g)return;land.innerHTML=`<path class="tv-ctx" d="${g.ctx}"/>`+Object.entries(g.hl).map(([k,d])=>`<path class="tv-cty" data-k="${k}" d="${d}"/>`).join('');land.querySelectorAll('[data-k]').forEach(bind)}).catch(()=>{});
+ const tick=()=>{const now=Date.now();sec.querySelectorAll('.tv-card').forEach(c=>{const d=new Date(now+(+c.dataset.tz)*3600e3);c.querySelector('.tv-time').textContent=d.toISOString().slice(11,16)+' local'})};tick();setInterval(tick,15000);
+ const hl=k=>{sec.querySelectorAll('[data-k]').forEach(e=>e.classList.toggle('hl',e.dataset.k===k))};
+ const bind=e=>{e.addEventListener('pointerenter',()=>hl(e.dataset.k));e.addEventListener('pointerleave',()=>hl(null))};
+ sec.querySelectorAll('[data-k]').forEach(bind);
 })();
 (function hdrScroll(){const f=()=>document.documentElement.classList.toggle('scrolled',scrollY>24);addEventListener('scroll',f,{passive:true});f()})();
 (function navIcons(){const I={introduction:'<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/>',projects:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',experience:'<rect x="3" y="7.5" width="18" height="12" rx="2"/><path d="M9 7.5V5.5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5.5v2M3 13h18"/>',achievements:'<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4"/>',contact:'<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>'};
@@ -54,7 +99,7 @@ const ITEMS=[["k7", "bolt", "#ffd23f", "Built", "Xeno firmware", 0, 18], ["k8", 
  const bar=document.createElement('div');bar.className='scroll-prog';document.body.appendChild(bar);
  const prog=()=>{const h=document.documentElement.scrollHeight-innerHeight;bar.style.transform=`scaleX(${h>0?scrollY/h:0})`};addEventListener('scroll',prog,{passive:true});prog();
  // reveal on scroll (hero is already visible, so start below it)
- const groups=[['.section-heading',0],['.about>div',.12],['.skills-grid li',.04],['.gallery-heading',0],['.project-card',.07],['.experience-card',.08],['.milestones article',.12],['.contact-grid>div',.12],['.footer',0]];
+ const groups=[['.section-heading',0],['.about>div',.12],['.skills-grid li',.04],['.gallery-heading',0],['.project-card',.07],['.experience-card',.08],['.milestones article',.12],['.tv-map',0],['.tv-card',.12],['.contact-grid>div',.12],['.footer',0]];
  let pend=[];const show=el=>{el.classList.add('in');if(el.matches('.milestones article'))count(el)};
  const check=()=>{const lim=innerHeight*.94;pend=pend.filter(el=>{const r=el.getBoundingClientRect();if(r.top<lim){show(el);return false}return true})};
  const io={observe:el=>pend.push(el)};addEventListener('scroll',check,{passive:true});addEventListener('resize',check);setInterval(check,500);setTimeout(check,50);
