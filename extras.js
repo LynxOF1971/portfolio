@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 /* Added on top of the original portfolio: identity bubbles + moving 3D robots.
    The page can be replaced by the live editor content (content.js), so wait until that has run. */
 await new Promise(res=>{const t0=performance.now();(function chk(){if(document.querySelector('script[src^="script.js"]')||performance.now()-t0>6000)res();else setTimeout(chk,60)})()});
 const IC={"bolt": "<path d=\"M13 2 4 14h7l-1 8 9-12h-7z\"/>", "code": "<path d=\"m8 8-5 4 5 4M16 8l5 4-5 4M14 5l-4 14\"/>", "paw": "<circle cx=\"12\" cy=\"15\" r=\"4\"/><circle cx=\"6\" cy=\"9\" r=\"1.8\"/><circle cx=\"10\" cy=\"6\" r=\"1.8\"/><circle cx=\"14\" cy=\"6\" r=\"1.8\"/><circle cx=\"18\" cy=\"9\" r=\"1.8\"/>", "key": "<circle cx=\"8\" cy=\"15\" r=\"4\"/><path d=\"m11 12 9-9M17 6l3 3M14 9l2 2\"/>", "check": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m8 12 3 3 5-6\"/>", "sat": "<path d=\"m13 7 4 4-6 6-4-4z\"/><path d=\"m7 13-4 4M17 11l4-4M4 20a4 4 0 0 0 4-4M9 4l2 2M18 13l2 2\"/>", "wave": "<path d=\"M12 3v18M7 6v4a5 5 0 0 0 10 0V6\"/><path d=\"M3 20c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0\"/>", "rover": "<rect x=\"5\" y=\"7\" width=\"12\" height=\"6\" rx=\"1.5\"/><path d=\"M17 9h3l1 4\"/><circle cx=\"6\" cy=\"17\" r=\"2\"/><circle cx=\"12\" cy=\"17\" r=\"2\"/><circle cx=\"18\" cy=\"17\" r=\"2\"/><path d=\"M9 7V4h4\"/>"};
-const ITEMS=[["k7", "bolt", "#ffd23f", "Built", "Xeno firmware", 0, 18], ["k8", "code", "#5aa9ff", "Also", "Front-end dev", 0, -16], ["k1", "paw", "#00e6ab", "Founder", "Xenopeats", 1, 26], ["k2", "key", "#00d4ef", "Founder", "KeyDify", 1, -30], ["k3", "check", "#b98cff", "Founder", "UltraHabit", 1, 34], ["k6", "sat", "#ff9f5a", "Member", "UIU CanSat", 1, -24], ["k5", "wave", "#2fd3ff", "Founder", "TritonZ", 1, 30], ["k4", "rover", "#ff7a6b", "Former · Mech. designer", "UIU Mars Rover", 0, -20]];
+const ITEMS=[["k7", "bolt", "#ffd23f", "Built", "Xeno firmware", 0, 18], ["k8", "code", "#5aa9ff", "Also", "Front-end dev", 0, -16], ["k1", "paw", "#00e6ab", "Founder", "Xenopeats", 1, 26], ["k2", "key", "#00d4ef", "Founder", "KeyDify", 1, -30], ["k3", "check", "#b98cff", "Founder", "UltraHabit", 1, 34], ["k6", "sat", "#ff9f5a", "Member", "UIU CanSat", 1, -24], ["k5", "wave", "#2fd3ff", "Research", "TritonZ", 1, 30], ["k4", "rover", "#ff7a6b", "Former · Mech. designer", "UIU Mars Rover", 0, -20]];
 (function bubbles(){const hero=document.querySelector('#introduction');if(!hero||hero.querySelector('.id-bubbles'))return;
  const box=document.createElement('div');box.className='id-bubbles';box.setAttribute('aria-hidden','true');
  box.innerHTML=ITEMS.map(([k,ic,hue,lab,name,live,d])=>`<div class="id-chip ${k}${lab.startsWith('Former')?' ex':''}" data-d="${d}" style="--hue:${hue}"><span class="ci"><em class="ico"><svg viewBox="0 0 24 24">${IC[ic]}</svg></em><span class="tx"><small${lab.startsWith('Former')?' data-m="Ex · Mech. designer"':''}>${lab}</small><b>${name}</b></span>${live?'<i class="live"></i>':''}</span></div>`).join('');hero.appendChild(box);
@@ -185,14 +186,20 @@ function prepParts(root){root.updateMatrixWorld(true);const seen=new Set();root.
 function spinGroups(root,anchorRe,partRe,withAnchor,longAxis){const ms=[];root.traverse(o=>o.isMesh&&ms.push(o));
  const anchors=ms.filter(typeof anchorRe==='function'?anchorRe:m=>anchorRe.test(m.name)),parts=partRe?ms.filter(m=>partRe.test(m.name)&&!anchors.includes(m)):[];
  const gs=anchors.map(a=>{const pv=new THREE.Group();pv.position.copy(a.position);a.parent.add(pv);const s=a.geometry.boundingBox.getSize(new V3());
-  const ax=longAxis?(s.x>s.y&&s.x>s.z?'x':s.y>s.z?'y':'z'):(s.x<s.y&&s.x<s.z?'x':s.y<s.z?'y':'z');if(withAnchor){a.position.set(0,0,0);pv.add(a)}return{pv,ax,a}});
+  const ax=longAxis?(s.x>s.y&&s.x>s.z?'x':s.y>s.z?'y':'z'):(s.x<s.y&&s.x<s.z?'x':s.y<s.z?'y':'z');const own=a.parent.name;if(withAnchor){a.position.set(0,0,0);pv.add(a)}return{pv,ax,a,dir:/propeller_ccw/i.test(own)?1:/propeller_cw/i.test(own)?-1:0}});
  parts.forEach(p=>{let best=null,bd=1e9;gs.forEach(g=>{if(g.pv.parent!==p.parent)return;const d=p.position.distanceTo(g.pv.position);if(d<bd){bd=d;best=g}});if(best){p.position.sub(best.pv.position);best.pv.add(p)}});
  return gs}
-const SPIN={drone2:[/propeller/i,/hub/i,true],sixrov:[/thruster_shroud/i,/rotor_blade|spinner/i,false],rov:[/thruster_duct/i,/impeller/i,false],rover:[/orange_tire/i,/chevron|turbine_spoke/i,true],redbot:[/rubber_tire/i,/wheel_spoke|tread/i,true],battlebot:[m=>{const q=m.geometry.boundingBox.getSize(new V3()).toArray().sort((a,b)=>a-b);return Math.abs(q[0]-q[1])<q[1]*.06&&q[2]>q[1]*1.8&&q[1]>.07&&!/roller/i.test(m.name)},null,true,true]};
+const SPIN={drone2:[m=>/propeller/i.test(m.parent.name),null,true],sixrov:[/thruster_shroud/i,/rotor_blade|spinner/i,false],rov:[/thruster_duct/i,/impeller/i,false],rover:[/orange_tire/i,/chevron|turbine_spoke/i,true],redbot:[/rubber_tire/i,/wheel_spoke|tread/i,true],battlebot:[m=>{const q=m.geometry.boundingBox.getSize(new V3()).toArray().sort((a,b)=>a-b);return Math.abs(q[0]-q[1])<q[1]*.06&&q[2]>q[1]*1.8&&q[1]>.07&&!/roller/i.test(m.name)},null,true,true]};
 const WEAPON={battlebot:/^roller(?!_mount)/i};
 const FB={rov:[/pincer|manipulator|viewport/i,/tether|aft_housing/i],sixrov:[/jaw|gripper|front_collar|manipulator/i,/rear_cap/i]};
 const CFG={drone2:{s:.8,alt:1},sprayer:{s:.85},sixrov:{s:.85,alt:1},rov:{s:.8,alt:1},rover:{s:.78,ground:1},redbot:{s:.7,ground:1},battlebot:{s:.6,ground:1,rx:-Math.PI/2},noodle:{s:.62,ground:1,keep:1},bookatm:{s:.75,ground:1}};
 const ACT={};
+const GONE=new Set();
+function mergeParts(root,sg){root.updateMatrixWorld(true);const pvs=new Map(sg.map(g=>[g.pv,[]])),rest=[];root.traverse(o=>{if(!o.isMesh)return;(pvs.get(o.parent)||rest).push(o)});
+ const join=(into,list)=>{const inv=into.matrixWorld.clone().invert(),by=new Map();list.forEach(m=>{if(!by.has(m.material))by.set(m.material,[]);by.get(m.material).push(m)});
+  by.forEach((ms,mat)=>{if(ms.length<2)return;const gs=ms.map(m=>{const mx=inv.clone().multiply(m.matrixWorld),g=m.geometry.clone().applyMatrix4(mx);if(mx.determinant()<0&&g.index){const ix=g.index.array;for(let i=0;i<ix.length;i+=3){const t=ix[i];ix[i]=ix[i+2];ix[i+2]=t}}return g});
+   const g=mergeGeometries(gs);gs.forEach(x=>x.dispose());if(!g)return;ms.forEach(m=>{m.parent.remove(m);m.geometry.dispose()});into.add(new THREE.Mesh(g,mat))})};
+ pvs.forEach((l,pv)=>join(pv,l));join(root,rest)}
 function silverBlade(root){root.traverse(o=>{if(o.isMesh&&/^roller(?!_?mount)/i.test(o.name)){o.material=o.material.clone();o.material.color.set(0xd9dee5);o.material.metalness=1;o.material.roughness=.22;o.material.envMapIntensity=1.2}})}
 function build(name){return new Promise(RES=>gl.load('assets/models/'+name+'.glb?v=5',g=>{const root=g.scene,cfg=CFG[name];prepParts(root);const sg=SPIN[name]?spinGroups(root,...SPIN[name]):[];
  const wg=WEAPON[name]?spinGroups(root,WEAPON[name],null,true,true):[];
@@ -202,18 +209,19 @@ function build(name){return new Promise(RES=>gl.load('assets/models/'+name+'.glb
   if(n==='fur'){m.color.set(0xd48a1c);m.roughness=.6;m.metalness=0}else if(n==='spot'){m.color.set(0x6b2f14);m.roughness=.55;m.metalness=0}
   else if(n==='screen'){m.color.set(0x050506);m.roughness=.9;m.metalness=0;m.envMapIntensity=0}else if(/^eye/.test(n)){m.color.set(0xffffff);m.emissive.set(0xeaf4ff);m.emissiveIntensity=1.4;m.toneMapped=false}});
  if(name==='battlebot')silverBlade(root);
+ if(name==='rover')mergeParts(root,sg);
  if(cfg.rx){root.rotation.x=cfg.rx;root.updateMatrixWorld(true)}
  const bb=new THREE.Box3().setFromObject(root),c=bb.getCenter(new V3()),sz=bb.getSize(new V3());root.position.sub(c);if(cfg.ground)root.position.y+=sz.y/2;
  const fwdX=front?Math.abs(front.x)>=Math.abs(front.z):sz.x>=sz.z;const flip=front?(fwdX?front.x<0:front.z>0):!!cfg.flip;const base=new THREE.Group();base.add(root);if(!cfg.keep){if(!fwdX)base.rotation.y=-Math.PI/2;if(flip)base.rotation.y+=Math.PI}
  const yaw=new THREE.Group();yaw.add(base);const w=new THREE.Group();w.add(yaw);w.scale.setScalar(cfg.s);w.visible=false;S.add(w);
  const len=(fwdX?sz.x:sz.z)*cfg.s,hgt=sz.y*cfg.s;
  ACT[name]={name,w,yaw,base,root,sg,front,cfgS:cfg.s,hood,hoodY:hood&&hood.position.y,fwdX,len,hgt,seed:Math.random()*10,
-  spin(rate){sg.forEach((g,i)=>g.pv.rotation[g.ax]+=rate*(cfg.alt&&i%2?-1:1))},
+  spin(rate){sg.forEach((g,i)=>g.pv.rotation[g.ax]+=rate*(g.dir||(cfg.alt&&i%2?-1:1)))},
   weapon(rate){wg.forEach(g=>g.pv.rotation[g.ax]+=rate)},wg,
-  face(dir){yaw.rotation.y=dir>0?-.42:Math.PI+.42}};RES()},undefined,()=>RES()))}
+  face(dir){yaw.rotation.y=dir>0?-.42:Math.PI+.42}};RES()},undefined,()=>{GONE.add(name);RES()}))}
 build('rov');
 (async()=>{const de=document.documentElement;await new Promise(r=>{if(de.classList.contains('lit'))r();else{addEventListener('portfolio-lit',r,{once:true});setTimeout(r,5000)}});
- for(const n of small?['drone2','sixrov']:['drone2','sixrov','rover','noodle','battlebot','redbot'])await build(n)})();
+ for(const n of small?['drone2','rover','sixrov']:['drone2','rover','sixrov','noodle','battlebot','redbot'])await build(n)})();
 
 /* ---------- flight & swim physics ---------- */
 const G=6;
@@ -245,7 +253,7 @@ M.drone2=function*(a){const dir=Math.random()<.5?1:-1,w=W(),h=H(),b={p:new V3(-d
  const lx=dir*(Math.random()*.4-.1)*w,hh=a.hgt/2,landY=GROUND()+hh;
  for(let t=0;t<5&&b.p.distanceTo(new V3(lx,h*.2,0))>.25;t+=DT){fly(a,b,new V3(lx,h*.2,0));yield}
  for(let t=0;t<4&&b.p.y>landY+.02;t+=DT){fly(a,b,new V3(lx,landY-.2,0),{kp:1.4,kd:2.6,amax:3});if(b.p.y<landY){b.p.y=landY;break}yield}
- let rot=1;for(let t=0;t<2.2;t+=DT){b.p.y=landY;b.v.set(0,0,0);a.w.position.copy(b.p);a.w.rotation.z*=Math.pow(.85,DT*60);rot=Math.max(0,rot-DT*.8);a.spin(DT*20*rot);yield}
+ let rot=1;for(let t=0;t<2.2;t+=DT){b.p.y=landY;b.v.set(0,0,0);a.w.position.copy(b.p);a.w.rotation.z*=Math.pow(.85,DT*60);rot=Math.max(.3,rot-DT*.8);a.spin(DT*20*rot);yield}
  for(let t=0;t<1;t+=DT){rot=Math.min(1,rot+DT);a.spin(DT*30*rot);dust.emit(new V3(b.p.x,GROUND()+.05,0),new V3((Math.random()-.5)*3,.4,0),.6,.8);yield}
  for(let t=0;t<7;t+=DT){fly(a,b,new V3(dir*(w+3),h*.7,0),{amax:6});if(Math.abs(b.p.x)>w+2.5)break;yield}}
 // Sprayer drone: low pass over the page spraying mist like over a crop field
@@ -354,7 +362,8 @@ function decorate(){for(const n of ['sixrov','rov']){const a=ACT[n];if(!a||a.bea
  ['drone2','sprayer','rover','battlebot','bookatm'].forEach(n=>{const a=ACT[n];if(a&&!a.face)a.face=()=>{}});}
 
 /* ---------- director: three lanes (air, water, ground) ---------- */
-function* lane(list,st){let i=0,waited=0;if(!list.length)while(true)yield;while(true){decorate();const a=ACT[list[i%list.length]];if(!a||!(a.beam||!/^(six)?rov$/.test(a.name))){waited+=.4;if(waited>8){i++;waited=0}yield* wait(.4);continue}i++;waited=0;
+function* lane(list,st){let i=0;if(!list.length)while(true)yield;const ready=n=>{const a=ACT[n];return a&&(a.beam||!/^(six)?rov$/.test(n))?a:null};
+ while(true){decorate();for(let k=0;k<list.length&&GONE.has(list[i%list.length]);k++)i++;let a=ready(list[i%list.length]);if(a)i++;else a=list.map(ready).find(Boolean);if(!a){yield* wait(.4);continue}
  st.cur=a;yield* M[a.name](a);st.cur=null;a.w.visible=false;yield* wait(1.2+Math.random()*2)}}
 const pick=l=>l;
 const mk=l=>{const st={cur:null};st.g=lane(l,st);return st};
@@ -376,7 +385,7 @@ function* introLane(st){let waited=0;while(true){decorate();const a=ACT.rov;if(a
  const a=ACT.rov;st.cur=a;yield* M.intro(a);st.cur=null;a.w.visible=false;yield* wait(1.5);yield* lane(pick(['sixrov','rov']),st)}
 const waterLane={cur:null,intro:1};
 if(RMOT){markLit();RT.classList.add('lit-done');waterLane.g=lane(pick(['sixrov','rov']),waterLane)}else waterLane.g=introLane(waterLane);
-const lanes=[mk(pick(['drone2'])),waterLane];if(!small)lanes.push(mk(pick(['rover','noodle','battlebot','rover','noodle','redbot'])));
+const lanes=[mk(pick(['drone2'])),waterLane];lanes.push(mk(pick(small?['rover']:['rover','noodle','battlebot','rover','noodle','redbot'])));
 /* ---------- touch a robot: pause it and show its details ---------- */
 const INFO={
  drone2:{k:'Aerial · Quadcopter',t:'Camera Drone',p:'A quadcopter I modelled in CAD: four arms with counter-rotating propeller pairs, motor hubs and landing pads.',tg:['CAD design','Quadcopter','CW + CCW props'],d:'Flies in, lands on the page, then takes off again.'},
@@ -445,8 +454,8 @@ const disposeTree=o=>o.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.mate
   me.ro=new ResizeObserver(size);me.ro.observe(box);
   const [{OrbitControls},root]=await Promise.all([import('three/addons/controls/OrbitControls.js'),loadGLB(name)]).catch(()=>[{},null]);
   if(cur!==me)return;if(!root||!OrbitControls){box.classList.add('no-gl');return}
-  styleModel(name,root);const f=frameModel(st.cam,root,/^noodle/.test(name)?.35:.8,.28);st.s.add(f.holder);me.holder=f.holder;size();
-  const ctl=me.ctl=new OrbitControls(st.cam,cv);ctl.enableDamping=true;ctl.enablePan=false;ctl.autoRotate=!matchMedia('(prefers-reduced-motion: reduce)').matches;ctl.autoRotateSpeed=1.6;ctl.minDistance=f.d*.45;ctl.maxDistance=f.d*1.8;
+  styleModel(name,root);let props=[];if(name==='drone2'){prepParts(root);props=spinGroups(root,...SPIN.drone2)}const f=frameModel(st.cam,root,/^noodle/.test(name)?.35:.8,.28);st.s.add(f.holder);me.holder=f.holder;size();
+  const ctl=me.ctl=new OrbitControls(st.cam,cv);ctl.enableDamping=true;ctl.enablePan=false;const still=matchMedia('(prefers-reduced-motion: reduce)').matches;ctl.autoRotate=!still;ctl.autoRotateSpeed=1.6;ctl.minDistance=f.d*.45;ctl.maxDistance=f.d*1.8;
   ctl.addEventListener('start',()=>{ctl.autoRotate=false;box.classList.add('touched')});
   box.classList.remove('loading');box.classList.add('ready');
-  (function tick(){if(cur!==me)return;me.raf=requestAnimationFrame(tick);if(ctl.autoRotate&&isFinite(ctl.maxAzimuthAngle)){const az=ctl.getAzimuthalAngle();if(az>ctl.maxAzimuthAngle-.02)ctl.autoRotateSpeed=Math.abs(ctl.autoRotateSpeed);else if(az<ctl.minAzimuthAngle+.02)ctl.autoRotateSpeed=-Math.abs(ctl.autoRotateSpeed)}ctl.update();st.r.render(st.s,st.cam)})()}).observe(host,{childList:true})})();
+  (function tick(){if(cur!==me)return;me.raf=requestAnimationFrame(tick);if(ctl.autoRotate&&isFinite(ctl.maxAzimuthAngle)){const az=ctl.getAzimuthalAngle();if(az>ctl.maxAzimuthAngle-.02)ctl.autoRotateSpeed=Math.abs(ctl.autoRotateSpeed);else if(az<ctl.minAzimuthAngle+.02)ctl.autoRotateSpeed=-Math.abs(ctl.autoRotateSpeed)}const now=performance.now(),dt=Math.min(.05,(now-(me.t||now))/1000);me.t=now;if(!still)props.forEach(g=>g.pv.rotation[g.ax]+=18*dt*g.dir);ctl.update();st.r.render(st.s,st.cam)})()}).observe(host,{childList:true})})();
