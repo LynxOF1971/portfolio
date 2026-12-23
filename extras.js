@@ -155,9 +155,12 @@ const R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,powerPrefer
 const S=new THREE.Scene();S.environment=new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;
 S.add(new THREE.HemisphereLight(0xffffff,0x334,1.1));const key=new THREE.DirectionalLight(0xffffff,2);key.position.set(3,5,6);S.add(key);
 const C=new THREE.PerspectiveCamera(30,innerWidth/innerHeight,.1,100);C.position.z=14;
-function size(){R.setSize(innerWidth,innerHeight,false);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}size();addEventListener('resize',size);
-const H=()=>Math.tan(C.fov*Math.PI/360)*C.position.z,W=()=>H()*C.aspect,GROUND=()=>-H()+.35;
-const pyToWorld=py=>H()-(py/innerHeight)*2*H(),pxToWorld=px=>(px/innerWidth*2-1)*W();
+// The canvas keeps the tallest screen height (100vh), so a phone's address bar sliding away never resizes it.
+// CW/CH = canvas size, VB = bottom edge of what is really visible right now (eased while the bar moves).
+let CW=0,CH=0,VB=innerHeight;
+function size(){const w=innerWidth,h=cv.clientHeight||innerHeight;if(w===CW&&h===CH)return;CW=w;CH=h;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()}size();addEventListener('resize',size);
+const H=()=>Math.tan(C.fov*Math.PI/360)*C.position.z,W=()=>H()*C.aspect,LIFT=small?.5:.35,GROUND=()=>pyToWorld(VB)+LIFT;
+const pyToWorld=py=>H()-(py/CH)*2*H(),pxToWorld=px=>(px/innerWidth*2-1)*W();
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 let T=0,DT=0.016,SV=0;const mouse=new V3(99,99,0);
 addEventListener('mousemove',e=>mouse.set(pxToWorld(e.clientX),pyToWorld(e.clientY),0));
@@ -235,7 +238,7 @@ function swim(a,b,tgt,dir){const acc=tgt.clone().sub(b.p).multiplyScalar(1.1).su
  b.v.y-=SV*1.5;b.v.addScaledVector(acc,DT);b.v.multiplyScalar(1-.9*DT);b.v.y+=Math.sin(T*.8+a.seed)*.15*DT;b.p.addScaledVector(b.v,DT);
  const pitch=clamp(b.v.y*.35,-.45,.45);b.pitch=(b.pitch||0)+(pitch-(b.pitch||0))*.08;a.w.rotation.set(0,0,b.pitch*dir+Math.sin(T*1.3+a.seed)*.03);a.w.position.copy(b.p);
  const power=acc.length();a.spin(DT*(3+power*9));if(power>.4&&Math.random()<power*.35)bubbles.emit(b.p.clone().add(new V3(-dir*a.len*.45,0,0)),new V3(-dir*power*.6,.3,0),.25,2.2)}
-function waterBand(){const el=document.getElementById('bhwater');if(!el)return null;const r=el.getBoundingClientRect();if(r.bottom>80&&r.top<innerHeight-80)return{y:pyToWorld(r.top+r.height/2),half:Math.min(1.2,r.height/innerHeight*H()*.7),x0:pxToWorld(r.left),x1:pxToWorld(r.right)};return null}
+function waterBand(){const el=document.getElementById('bhwater');if(!el)return null;const r=el.getBoundingClientRect();if(r.bottom>80&&r.top<innerHeight-80)return{y:pyToWorld(r.top+r.height/2),half:Math.min(1.2,r.height/CH*H()*.7),x0:pxToWorld(r.left),x1:pxToWorld(r.right)};return null}
 
 /* ---------- ground vehicle physics ---------- */
 function drive(a,b,xT,{vmax=1.6,amax=1.8,terrain=()=>0,dustOn=true}={}){const d=xT-b.x;const want=clamp(Math.sign(d)*Math.sqrt(2*amax*Math.abs(d)),-vmax,vmax);const ac=clamp((want-b.v)*4,-amax*1.6,amax);
@@ -250,10 +253,10 @@ function drive(a,b,xT,{vmax=1.6,amax=1.8,terrain=()=>0,dustOn=true}={}){const d=
 const M={};
 // Camera drone: flies in, lands on the page floor, waits, takes off and leaves
 M.drone2=function*(a){const dir=Math.random()<.5?1:-1,w=W(),h=H(),b={p:new V3(-dir*(w+2),h*.55,0),v:new V3(dir*2,0,0)};a.w.visible=true;
- const lx=dir*(Math.random()*.4-.1)*w,hh=a.hgt/2,landY=GROUND()+hh;
+ const lx=dir*(Math.random()*.4-.1)*w,hh=a.hgt/2,landY=()=>GROUND()+hh;
  for(let t=0;t<5&&b.p.distanceTo(new V3(lx,h*.2,0))>.25;t+=DT){fly(a,b,new V3(lx,h*.2,0));yield}
- for(let t=0;t<4&&b.p.y>landY+.02;t+=DT){fly(a,b,new V3(lx,landY-.2,0),{kp:1.4,kd:2.6,amax:3});if(b.p.y<landY){b.p.y=landY;break}yield}
- let rot=1;for(let t=0;t<2.2;t+=DT){b.p.y=landY;b.v.set(0,0,0);a.w.position.copy(b.p);a.w.rotation.z*=Math.pow(.85,DT*60);rot=Math.max(.3,rot-DT*.8);a.spin(DT*20*rot);yield}
+ for(let t=0;t<4&&b.p.y>landY()+.02;t+=DT){fly(a,b,new V3(lx,landY()-.2,0),{kp:1.4,kd:2.6,amax:3});if(b.p.y<landY()){b.p.y=landY();break}yield}
+ let rot=1;for(let t=0;t<2.2;t+=DT){b.p.y=landY();b.v.set(0,0,0);a.w.position.copy(b.p);a.w.rotation.z*=Math.pow(.85,DT*60);rot=Math.max(.3,rot-DT*.8);a.spin(DT*20*rot);yield}
  for(let t=0;t<1;t+=DT){rot=Math.min(1,rot+DT);a.spin(DT*30*rot);dust.emit(new V3(b.p.x,GROUND()+.05,0),new V3((Math.random()-.5)*3,.4,0),.6,.8);yield}
  for(let t=0;t<7;t+=DT){fly(a,b,new V3(dir*(w+3),h*.7,0),{amax:6});if(Math.abs(b.p.x)>w+2.5)break;yield}}
 // Sprayer drone: low pass over the page spraying mist like over a crop field
@@ -278,7 +281,7 @@ M.rov=function*(a){const dir=Math.random()<.5?1:-1,w=W(),h=H();const b={p:new V3
 M.rover=function*(a){const dir=Math.random()<.5?1:-1,w=W();a.w.visible=true;a.face(dir);const rocks=[];
  for(const f of [-.35,.15,.5]){const r=new THREE.Mesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0x8a5a3c,roughness:.95,flatShading:true}));const rx=dir*f*w,rh=.12+Math.random()*.12;r.scale.set(rh*3.2,rh,rh*1.6);r.position.set(rx,GROUND(),.6);S.add(r);rocks.push({r,rx,rh,rw:rh*3})}
  const terrain=x=>rocks.reduce((s,k)=>Math.max(s,k.rh*Math.max(0,1-((x-k.rx)/k.rw)**2)),0);
- const b={x:-dir*(w+2),v:0,dir};for(let t=0;t<26;t+=DT){drive(a,b,dir*(w+2.5),{vmax:1.1,amax:.8,terrain});if(dir*b.x>w+2)break;yield}
+ const b={x:-dir*(w+2),v:0,dir};for(let t=0;t<26;t+=DT){drive(a,b,dir*(w+2.5),{vmax:1.1,amax:.8,terrain});rocks.forEach(k=>k.r.position.y=GROUND());if(dir*b.x>w+2)break;yield}
  rocks.forEach(k=>S.remove(k.r))}
 // RedBot: delivery robot - drives in, brakes, opens its hood and pops out a parcel, drives off
 M.redbot=function*(a){const dir=Math.random()<.5?1:-1,w=W();a.w.visible=true;a.yaw.rotation.y=0;a.w.rotation.set(0,0,0);a.w.updateMatrixWorld(true);
@@ -289,7 +292,7 @@ M.redbot=function*(a){const dir=Math.random()<.5?1:-1,w=W();a.w.visible=true;a.y
  trk.position.set(0,GROUND(),.6);trk.rotation.y=dir>0?-.2:.2;S.add(trk);
  const fade=k=>{rm.opacity=k;sm.opacity=k*.9;trk.position.y=GROUND()};
  for(let t=0;t<.6;t+=DT){fade(t/.6);yield}fade(1);
- const b={x:-dir*(w+2),v:0,dir},stop=dir*w*(Math.random()*.3-.1);const clack=()=>{a.w.position.y+=Math.max(0,Math.cos(b.x/.42*Math.PI*2))**12*.012};
+ const b={x:-dir*(w+2),v:0,dir},stop=dir*w*(Math.random()*.3-.1);const clack=()=>{trk.position.y=GROUND();a.w.position.y+=Math.max(0,Math.cos(b.x/.42*Math.PI*2))**12*.012};
  for(let t=0;t<12;t+=DT){const done=drive(a,b,stop,{vmax:2.6,amax:1.4,dustOn:false});clack();
   if(Math.abs(b.v)>.3&&dir*(stop-b.x)<1.6&&Math.random()<.5)sparks.emit(new V3(b.x-dir*a.len*.3,GROUND()+.04,.6+(Math.random()<.5?-1:1)*gauge/2),new V3(-b.v*.6,.8+Math.random(),0),1.2,.35);if(done)break;yield}
  for(let t=0;t<1.3;t+=DT){drive(a,b,stop,{dustOn:false});yield}
@@ -375,7 +378,7 @@ function markLit(){if(LIT)return;LIT=true;RT.classList.add('lit');dispatchEvent(
 ['pointerdown','wheel','keydown','touchstart'].forEach(ev=>addEventListener(ev,()=>{SKIP=true},{passive:true,once:true}));
 function* flare(x,y,r0){const D=Math.hypot(innerWidth,innerHeight)*1.3;for(let t=0;t<1.3;t+=DT){const k=t/1.3,e=1-Math.pow(1-k,3);setLight(x,y,r0+(D-r0)*e,.94*(1-Math.pow(k,1.6)));if(k>.45)markLit();yield}setLight(x,y,D,0);markLit();RT.classList.add('lit-done')}
 M.intro=function*(a){const w=W(),h=H(),dir=1,b={p:new V3(-w-1.2,h*.42,0),v:new V3()};a.w.visible=true;a.face(dir);a.beam.visible=true;a.beam.power=2.4;
- let sx=0,sy=0,r=120;const track=(k,rr)=>{a.w.updateMatrixWorld(true);const tp=a.beam.tip(k).project(C);sx=(tp.x+1)/2*innerWidth;sy=(1-tp.y)/2*innerHeight;r+=(rr-r)*(1-Math.pow(.92,DT*60));setLight(sx,sy,r)};
+ let sx=0,sy=0,r=120;const track=(k,rr)=>{a.w.updateMatrixWorld(true);const tp=a.beam.tip(k).project(C);sx=(tp.x+1)/2*innerWidth;sy=(1-tp.y)/2*CH;r+=(rr-r)*(1-Math.pow(.92,DT*60));setLight(sx,sy,r)};
  for(let t=0;t<.9&&!SKIP;t+=DT){swim(a,b,new V3(-w*.74,h*.4,0),dir);a.beam.rotation.z=Math.sin(T*1.3)*.12-.04;track(.58,230);yield}
  for(let t=0;t<.9&&!SKIP;t+=DT){swim(a,b,new V3(-w*.58,h*.36,0),dir);a.beam.rotation.z=Math.sin(t*2.4)*.32-.12;track(.62,300);yield}
  for(let t=0;t<.5&&!SKIP;t+=DT){swim(a,b,new V3(-w*.3,h*.3,0),dir);a.beam.rotation.z*=Math.pow(.9,DT*60);track(.7,380);yield}
@@ -398,7 +401,7 @@ const INFO={
 let PAUSE=null,swallow=false;const card=document.createElement('div');card.className='botcard';card.setAttribute('role','dialog');card.setAttribute('aria-live','polite');document.body.appendChild(card);
 const hint=document.createElement('div');hint.className='bothint';hint.textContent='Tap me';document.body.appendChild(hint);
 function screenOf(a){const c=a.w.position.clone();if(CFG[a.name].ground)c.y+=a.hgt/2;const p=c.clone().project(C);const q=c.clone();q.x+=Math.max(a.len,a.hgt)*.55;q.project(C);
- const sx=(p.x+1)/2*innerWidth,sy=(1-p.y)/2*innerHeight;return{sx,sy,r:Math.max(36,Math.abs((q.x+1)/2*innerWidth-sx))}}
+ const sx=(p.x+1)/2*innerWidth,sy=(1-p.y)/2*CH;return{sx,sy,r:Math.max(36,Math.abs((q.x+1)/2*innerWidth-sx))}}
 function hit(px,py){let best=null,bd=1e9;for(const st of lanes){const a=st.cur;if(!a||!a.w.visible)continue;const o=screenOf(a),d=Math.hypot(px-o.sx,py-o.sy);if(d<o.r&&d<bd){bd=d;best=a}}return best}
 const esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function openCard(a,x,y){const I=INFO[a.name];if(!I)return;PAUSE=a;
@@ -422,7 +425,8 @@ function adapt(raw){if(!(raw>0&&raw<.1))return;FT+=(raw-FT)*.05;RI=Math.min(RI*1
  if(FT<RI*1.08){if(++fast>900&&PRc<PR_MAX){PRc=Math.min(PR_MAX,PRc+.25);R.setPixelRatio(PRc);fast=0}}else fast=0}
 
 (function loop(ms){requestAnimationFrame(loop);const t=ms/1000;adapt(t-last);DT=Math.min(.033,Math.max(.001,t-last));last=t;T=t;
- SV=(scrollY-lastScroll)/innerHeight*2*H();lastScroll=scrollY;
+ const vb=Math.min(innerHeight,CH);VB=Math.abs(vb-VB)<.5?vb:VB+(vb-VB)*(1-Math.exp(-DT*10));
+ SV=(scrollY-lastScroll)/CH*2*H();lastScroll=scrollY;
  
  lanes.forEach(l=>{if(!LIT&&!l.intro)return;if(!(PAUSE&&l.cur===PAUSE))l.g.next()});if(PAUSE&&/^(drone2|sixrov|rov)$/.test(PAUSE.name))PAUSE.spin(DT*14);if(PAUSE&&PAUSE.name==='drone2')PAUSE.w.position.y+=Math.sin(T*3)*.002;hoverStep();PSALL.forEach(p=>p.step());stepRigid();
  C.position.x=(Math.random()-.5)*SHAKE;C.position.y=(Math.random()-.5)*SHAKE;SHAKE*=Math.pow(.88,DT*60);
